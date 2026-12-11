@@ -4157,21 +4157,21 @@ async function loadConfigPage(quiet) {
    test_config_form_roundtrip.py. Field lists are in model order, which is
    also the order new keys are written in. */
 const CONFIG_FORM_FIELDS = {
-  tool: ["name", "description", "cypher", "parameters", "max_rows", "timeout_s"],
+  tool: ["name", "description", "kind", "cypher", "script", "steps", "transform", "returns", "parameters", "max_rows", "timeout_s"],
   parameter: ["name", "type", "required", "default", "description"],
   node_type: ["label", "key", "description", "color", "source", "metadata"],
   metadata: ["name", "type", "required", "description"],
   source: ["provider", "kind"],
   docs_source: ["provider", "paths", "where", "fields"],
   condition: ["field", "is", "starts_with", "contains", "like"],
-  relationship: ["type", "from", "to", "provider", "custom", "field", "color"],
-  custom: ["name", "params"],
+  relationship: ["type", "from", "to", "provider", "custom", "git", "ast", "field", "color"],
+  custom: ["name", "params", "script", "paths", "reads"],
   parameter_types: ["string", "integer", "float", "boolean"],
   metadata_types: ["string", "integer", "float", "boolean"],
   filesystem_kinds: ["file", "folder"],
   condition_operators: ["is", "starts_with", "contains", "like"],
-  source_providers: ["filesystem", "docs"],
-  relationship_providers: ["builtin", "custom", "filesystem", "docs"],
+  source_providers: ["filesystem", "docs", "custom"],
+  relationship_providers: ["builtin", "custom", "filesystem", "docs", "git", "ast"],
 };
 /* the validators' patterns (used as fullmatch) and limits, for advisory hints only */
 const CONFIG_FORM_LIMITS = {
@@ -5019,13 +5019,14 @@ function renderConfigForm(edit) {
       holder.style.display = f.provider === "custom" || f.provider === "docs" ? "" : "none";
       if (f.provider === "custom") {
         configFormField(holder, "custom", "Custom provider name", configFormText_("input", f.custom, v => { f.custom = v; }),
-          "Recorded as data; DevGraph does not run it.");
+          "Without a script this is recorded as data. To run a script, add script and paths in YAML.");
       } else if (f.provider === "docs") {
         configFormField(holder, "field", "Front-matter key", configFormText_("input", f.field, v => { f.field = v; }),
           "The name before the colon at the top of each file whose value names the target, for example service.");
       }
     };
-    configFormField(box, "provider", "Provider", configFormSelect(CONFIG_FORM_FIELDS.relationship_providers.map(p => [p, names[p]]), f.provider, [],
+    /* git and ast relationships, and scripted custom ones, carry a block the form doesn't edit: YAML only */
+    configFormField(box, "provider", "Provider", configFormSelect(CONFIG_FORM_FIELDS.relationship_providers.filter(p => names[p]).map(p => [p, names[p]]), f.provider, [],
       v => { f.provider = v; fillProvider(); configFormChanged(); }));
     box.appendChild(holder);
     fillProvider();

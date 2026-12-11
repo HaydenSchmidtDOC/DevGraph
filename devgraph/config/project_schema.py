@@ -6,10 +6,19 @@ built-in labels. This module is that file's format, loader and fail-closed
 validator, and nothing more: resolving a project schema itself changes no
 indexing behaviour, opens no file the declaration names, and runs no code.
 Only the providers in devgraph/indexer/providers/ turn filesystem- and
-docs-sourced declarations into indexing; a docs source is plain data (globs,
-text conditions and a field map), never a pattern engine, because the file
-ships inside the repository and is not trust-gated. A custom provider
-declaration is validated as inert data only.
+docs-, git-, ast- and custom-sourced declarations into indexing; a docs
+source is plain data (globs, text conditions and a field map), never a
+pattern engine, because the file ships inside the repository and is not
+trust-gated. A custom provider names a repository script, which runs only
+when the user trusted it, only in the script sandbox (devgraph/sandbox/);
+this module validates the declaration and never reads or runs the script.
+
+A node type may also extend a built-in label: the label alone, no key, and
+metadata fields (filled by a custom script), on top of the built-in identity.
+The user's global schema (`global-schema.json`, devgraph/config/global_schema.py)
+sits between the built-ins and the project file: `extends: default` layers
+built-ins, then global, then project (a project entry replaces a global one of
+the same label or type; conflicting metadata types fail closed).
 
 Built-in labels, relationship types and constraint statements are always
 imported from `devgraph.graph.schema`, never restated here, so a repository
@@ -46,6 +55,8 @@ from devgraph.config.project_switch import project_config_enabled
 from devgraph.config.project_tools import YAML_LOAD_ERRORS
 from devgraph.config.yaml_bound import bounded_safe_load
 from devgraph.graph.schema import (
+    COMMIT_LABEL,
+    SCHEMA_VERSION,
     NAMED_LABELS,
     NODE_LABELS,
     RELATIONSHIP_TYPES,
@@ -55,7 +66,6 @@ from devgraph.graph.schema import constraint_statements as builtin_constraint_st
 from devgraph.paths import is_within, read_bounded
 
 SCHEMA_FILENAME = "devgraph.schema.yaml"
-SCHEMA_VERSION = 1
 
 #: How a declaration relates to the built-in schema. "default" inherits the
 #: built-in labels, relationship types and constraints; "none" inherits
@@ -63,17 +73,30 @@ SCHEMA_VERSION = 1
 EXTENDS_MODES: tuple[str, ...] = ("default", "none")
 
 #: Who produces a declared relationship. "builtin" reuses one of DevGraph's
-#: own relationship types; "custom" names an out-of-tree provider that this
-#: module records as data and never loads; "filesystem" links each
-#: filesystem node to its parent folder; "docs" links a docs node to the
-#: nodes a front-matter field names (devgraph/indexer/providers/).
-PROVIDER_KINDS: tuple[str, ...] = ("builtin", "custom", "filesystem", "docs")
+#: own relationship types; "custom" runs a trusted repository script in the
+#: sandbox (or, without `script`, is recorded as inert data); "filesystem"
+#: links each filesystem node to its parent folder; "docs" links a docs node
+#: to the nodes a front-matter field names; "git" links file nodes from
+#: version-control history; "ast" lifts the built-in code edges onto file
+#: nodes (devgraph/indexer/providers/).
+PROVIDER_KINDS: tuple[str, ...] = ("builtin", "custom", "filesystem", "docs", "git", "ast")
 
 #: Where a user-declared node type's nodes come from: "filesystem" (one node
-#: per file or folder) or "docs" (one node per matching Markdown file, filled
-#: from its front matter). Built-in labels are produced by DevGraph's own
-#: extractors and never declare a source.
-NODE_SOURCE_PROVIDERS: tuple[str, ...] = ("filesystem", "docs")
+#: per file or folder), "docs" (one node per matching Markdown file, filled
+#: from its front matter) or "custom" (what a trusted script returns per
+#: matching file). Built-in labels are produced by DevGraph's own extractors;
+#: an extension of one may only declare a custom source (metadata enrichment).
+NODE_SOURCE_PROVIDERS: tuple[str, ...] = ("filesystem", "docs", "custom")
+
+#: What a git relationship links: files changed together, or a file and each commit that changed it.
+GIT_KINDS: tuple[str, ...] = ("co_change", "modified_by")
+
+#: Which built-in code edge an ast relationship lifts onto file nodes.
+AST_EDGES: tuple[str, ...] = ("imports", "calls", "extends")
+
+#: Bounds on a custom declaration.
+MAX_SCRIPT_PATH_LENGTH = 200
+MAX_CUSTOM_PATHS = 20
 
 #: What a filesystem-sourced node type represents.
 FILESYSTEM_KINDS: tuple[str, ...] = ("file", "folder")
@@ -333,11 +356,75 @@ class DocsSource(BaseModel):
     fields: dict[str, str] = Field(default_factory=dict)
 
 
+def _script_path_problem(path: str) -> str | None:
+    """Why `path` is not a repo-relative `.py` script path, or None."""
+    if len(path) > MAX_SCRIPT_PATH_LENGTH:
+        return f"script path is longer than {MAX_SCRIPT_PATH_LENGTH} characters"
+    if _has_control_character(path) or _has_lone_surrogate(path) or _has_format_character(path):
+        return "script path holds a control or format character"
+    if "\\" in path or path.startswith("/") or ":" in path:
+        return "script path must be repo-relative with forward slashes"
+    parts = path.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        return "script path must not contain empty, '.' or '..' segments"
+    if not path.endswith(".py"):
+        return "script path must name a .py file"
+    return None
+
+
+def _check_script(value: str) -> str:
+    problem = _script_path_problem(value)
+    if problem:
+        raise ValueError(f"{problem} ({value!r})")
+    return value
+
+
+def _check_paths(value: tuple[str, ...]) -> tuple[str, ...]:
+    if not value:
+        raise ValueError("paths must list at least one glob")
+    if len(value) > MAX_CUSTOM_PATHS:
+        raise ValueError(f"paths lists more than {MAX_CUSTOM_PATHS} globs")
+    for glob in value:
+        problem = _glob_problem(glob)
+        if problem:
+            raise ValueError(f"path glob {problem}")
+    return value
+
+
+class CustomSource(BaseModel):
+    """Nodes (or, on a built-in label, metadata) a trusted repository script derives per matching file."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    provider: Literal["custom"]
+    script: str
+    paths: tuple[str, ...]
+    reads: bool = Field(False, strict=True)
+    params: dict[str, ScalarParam] = Field(default_factory=dict)
+
+    @field_validator("script")
+    @classmethod
+    def _valid_script(cls, value: str) -> str:
+        return _check_script(value)
+
+    @field_validator("paths")
+    @classmethod
+    def _valid_paths(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        return _check_paths(value)
+
+    @field_validator("params")
+    @classmethod
+    def _check_params(cls, value: dict[str, ScalarParam]) -> dict[str, ScalarParam]:
+        for key in value:
+            _require_identifier(key, PROPERTY_NAME_PATTERN, "custom parameter")
+        return value
+
+
 #: Where a user-declared node type's nodes are extracted from.
-NodeSource = Annotated[FilesystemSource | DocsSource, Field(discriminator="provider")]
+NodeSource = Annotated[FilesystemSource | DocsSource | CustomSource, Field(discriminator="provider")]
 
 #: How each source provider is named in messages.
-_SOURCE_WORDS = {"filesystem": "the filesystem", "docs": "Markdown front matter"}
+_SOURCE_WORDS = {"filesystem": "the filesystem", "docs": "Markdown front matter", "custom": "a custom script"}
 
 
 class NodeTypeDecl(BaseModel):
@@ -346,7 +433,7 @@ class NodeTypeDecl(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     label: str
-    key: tuple[str, ...]
+    key: tuple[str, ...] = ()
     metadata: tuple[MetadataField, ...] = ()
     description: str | None = None
     source: NodeSource | None = None
@@ -369,6 +456,11 @@ class NodeTypeDecl(BaseModel):
         return value
 
     @property
+    def extends_builtin(self) -> bool:
+        """An extension of a built-in label: extra metadata on DevGraph's own nodes, keyed as DevGraph keys them."""
+        return self.label in NODE_LABELS
+
+    @property
     def metadata_by_name(self) -> dict[str, MetadataField]:
         """Declared fields by name, with exact duplicates collapsed.
 
@@ -387,6 +479,21 @@ class NodeTypeDecl(BaseModel):
                     f"{field_decl.name!r} twice with different definitions"
                 )
             by_name[field_decl.name] = field_decl
+
+        if self.extends_builtin:
+            if self.key:
+                raise ValueError(
+                    f"node type {self.label!r} extends a built-in label, which keeps DevGraph's own "
+                    f"identity; remove its key"
+                )
+            if self.source is not None and not isinstance(self.source, CustomSource):
+                raise ValueError(
+                    f"node type {self.label!r} extends a built-in label; only a custom source "
+                    f"(metadata enrichment) may fill it"
+                )
+            if not self.metadata:
+                raise ValueError(f"node type {self.label!r} extends a built-in label, so it must declare metadata")
+            return self
 
         if not self.key:
             raise ValueError(
@@ -415,6 +522,8 @@ class NodeTypeDecl(BaseModel):
                 )
         if isinstance(self.source, DocsSource):
             self._check_docs_key(by_name)
+        elif isinstance(self.source, CustomSource):
+            pass  # any declared key: the script returns it
         elif self.source is not None:
             origin = _SOURCE_WORDS[self.source.provider]
             if self.key != FILESYSTEM_KEY:
@@ -513,16 +622,32 @@ class NodeTypeDecl(BaseModel):
 
 
 class CustomProvider(BaseModel):
-    """An out-of-tree relationship provider, recorded purely as data.
+    """A custom relationship provider: a trusted repository script, or (no `script`) inert data.
 
-    Nothing in this module resolves, loads or runs the named provider; a
-    later unit decides what, if anything, `name` refers to.
+    With `script` and `paths`, devgraph/indexer/providers/custom.py runs the
+    script in the sandbox for each matching file; this module never does.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str
     params: dict[str, ScalarParam] = Field(default_factory=dict)
+    script: str | None = None
+    paths: tuple[str, ...] = ()
+    reads: bool = Field(False, strict=True)
+
+    @field_validator("script")
+    @classmethod
+    def _valid_script(cls, value: str | None) -> str | None:
+        return None if value is None else _check_script(value)
+
+    @model_validator(mode="after")
+    def _script_needs_paths(self) -> CustomProvider:
+        if self.script is not None:
+            _check_paths(self.paths)
+        elif self.paths or self.reads:
+            raise ValueError(f"custom provider {self.name!r} lists paths or reads but names no script")
+        return self
 
     @field_validator("name")
     @classmethod
@@ -537,6 +662,23 @@ class CustomProvider(BaseModel):
         return value
 
 
+class GitSpec(BaseModel):
+    """What a git relationship links (see devgraph/indexer/providers/git.py)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Literal[GIT_KINDS]
+    min_count: int = Field(2, ge=1, le=1000, strict=True)
+
+
+class AstSpec(BaseModel):
+    """Which built-in code edge an ast relationship lifts (see devgraph/indexer/providers/ast.py)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    edge: Literal[AST_EDGES]
+
+
 class RelationshipDecl(BaseModel):
     """A user-declared relationship between two effective node labels."""
 
@@ -547,6 +689,8 @@ class RelationshipDecl(BaseModel):
     to: str
     provider: ProviderKind = "builtin"
     custom: CustomProvider | None = None
+    git: GitSpec | None = None
+    ast: AstSpec | None = None
     field: str | None = None
     color: str | None = Field(default=None, pattern=COLOR_PATTERN)
 
@@ -581,6 +725,14 @@ class RelationshipDecl(BaseModel):
 
     @model_validator(mode="after")
     def _check_provider(self) -> RelationshipDecl:
+        for block in ("git", "ast"):
+            if getattr(self, block) is not None and self.provider != block:
+                raise ValueError(
+                    f"relationship {self.type!r} uses the {self.provider} provider; only {block} "
+                    f"relationships take a '{block}' block"
+                )
+            if self.provider == block and getattr(self, block) is None:
+                raise ValueError(f"relationship {self.type!r} uses the {block} provider, so it needs a '{block}' block")
         if self.provider != "docs" and self.field is not None:
             raise ValueError(
                 f"relationship {self.type!r} uses the {self.provider} provider; "
@@ -657,11 +809,16 @@ class ProjectSchema(BaseModel):
         for node_type in self.node_types:
             folded = node_type.label.casefold()
             builtin = builtin_by_fold.get(folded)
-            if builtin is not None:
+            if builtin is not None and node_type.extends_builtin and self.extends == "none":
+                raise ValueError(
+                    f"node type {node_type.label!r} extends a built-in label, which extends: none does not inherit"
+                )
+            if builtin is not None and not node_type.extends_builtin:
                 raise ValueError(
                     f"node type label {node_type.label!r} collides with the "
                     f"built-in label {builtin!r}; built-in labels cannot be "
-                    f"redeclared, and the comparison ignores case because "
+                    f"redeclared (declare only metadata, with no key, to extend one), "
+                    f"and the comparison ignores case because "
                     f"generated constraint names are lower-cased"
                 )
             other = seen.get(folded)
@@ -741,6 +898,34 @@ class ProjectSchema(BaseModel):
         return self
 
 
+    @model_validator(mode="after")
+    def _check_git_ast(self) -> ProjectSchema:
+        file_label = next(
+            (n.label for n in self.node_types if isinstance(n.source, FilesystemSource) and n.source.kind == "file"),
+            None,
+        )
+        for relationship in self.relationships:
+            if relationship.provider not in ("git", "ast"):
+                continue
+            where = f" {file_label!r}" if file_label else ", and none is declared"
+            if relationship.from_labels != (file_label,):
+                raise ValueError(
+                    f"{relationship.provider} relationship {relationship.type!r} must come from the "
+                    f"filesystem file node type{where}"
+                )
+            to = COMMIT_LABEL if relationship.git is not None and relationship.git.kind == "modified_by" else file_label
+            if relationship.to != to:
+                raise ValueError(
+                    f"{relationship.provider} relationship {relationship.type!r} must point to {to!r}"
+                    if to else f"{relationship.provider} relationship {relationship.type!r} needs a filesystem file type"
+                )
+            if to == COMMIT_LABEL and self.extends == "none":
+                raise ValueError(
+                    f"git relationship {relationship.type!r} points to {COMMIT_LABEL}, which extends: none drops"
+                )
+        return self
+
+
 @dataclass(frozen=True, slots=True)
 class EffectiveSchema:
     """Built-in defaults resolved against an optional project declaration."""
@@ -750,6 +935,8 @@ class EffectiveSchema:
     relationship_types: tuple[str, ...]
     node_types: tuple[NodeTypeDecl, ...] = ()
     relationships: tuple[RelationshipDecl, ...] = ()
+    #: Metadata-only extensions of built-in labels (never constrained or recorded as user labels).
+    extensions: tuple[NodeTypeDecl, ...] = ()
 
     def constraint_statements(self) -> list[str]:
         """Cypher uniqueness constraints for the effective schema.
@@ -827,6 +1014,21 @@ def schema_file_hash(repo_root: Path) -> str:
     regular file (a FIFO, or a symlink to a device) or is larger than
     `MAX_CONFIG_BYTES` is unreadable and never read.
     """
+    project = _project_file_hash(repo_root)
+    from devgraph.config.global_schema import global_schema_bytes
+
+    try:
+        global_data = global_schema_bytes()
+    except ProjectSchemaError:
+        return "unreadable:global_schema"
+    if global_data is None or project.startswith("unreadable:"):
+        return project
+    # The global store counts too: an edit to it is a schema change in every repository.
+    combined = hashlib.sha256(project.encode("utf-8") + b"\0" + global_data).hexdigest()
+    return "sha256:" + combined
+
+
+def _project_file_hash(repo_root: Path) -> str:
     if not project_config_enabled(repo_root):
         return ABSENT_SCHEMA_HASH
     path = project_schema_path(repo_root)
@@ -926,9 +1128,9 @@ def resolve_declaration(
         )
 
     inherits = declaration.extends == "default"
-    node_labels = (NODE_LABELS if inherits else ()) + tuple(
-        node_type.label for node_type in declaration.node_types
-    )
+    extensions = tuple(n for n in declaration.node_types if n.extends_builtin)
+    user_types = tuple(n for n in declaration.node_types if not n.extends_builtin)
+    node_labels = (NODE_LABELS if inherits else ()) + tuple(node_type.label for node_type in user_types)
 
     relationship_types = list(RELATIONSHIP_TYPES) if inherits else []
     for relationship in declaration.relationships:
@@ -951,7 +1153,7 @@ def resolve_declaration(
     # would make `CREATE CONSTRAINT ... IF NOT EXISTS` silently no-op,
     # shipping a node type with no uniqueness constraint at all.
     used_names = _builtin_constraint_names()
-    for node_type in declaration.node_types:
+    for node_type in user_types:
         name = _user_constraint_name(node_type.label)
         if name in used_names:
             raise ProjectSchemaError(
@@ -974,18 +1176,24 @@ def resolve_declaration(
         extends=declaration.extends,
         node_labels=node_labels,
         relationship_types=tuple(relationship_types),
-        node_types=declaration.node_types,
+        node_types=user_types,
         relationships=declaration.relationships,
+        extensions=extensions,
     )
 
 
 def resolve_effective_schema(repo_root: Path) -> EffectiveSchema:
     """Load a repository's optional schema file and resolve it.
 
-    A repository with no file resolves to the built-in schema exactly.
+    A repository with no file (and no global schema store) resolves to the
+    built-in schema exactly. The global store, when present, is layered in
+    (see devgraph/config/global_schema.py).
     """
-    declaration = load_project_schema(repo_root)
-    return resolve_declaration(declaration, origin=str(project_schema_path(repo_root)))
+    from devgraph.config.global_schema import load_global_schema, merge_declarations
+
+    origin = str(project_schema_path(repo_root))
+    declaration = merge_declarations(load_global_schema(), load_project_schema(repo_root), origin=origin)
+    return resolve_declaration(declaration, origin=origin)
 
 
 def project_schema_json_schema() -> dict[str, Any]:
@@ -1017,9 +1225,15 @@ _STARTER_TEMPLATE = """\
 # type is keyed `[path]` (links name the file) or on one string field read
 # from front matter: with `key: [adr_id]` and `fields: {{adr_id: id}}`, a link
 # can say `supersedes: ADR-012`. Quote ids with leading zeros (`id: "012"`).
-# Nothing in this file is ever run as code.
+# Relationships can also come from git history (`provider: git`, between
+# files changed together or from a file to its commits) and from code
+# references (`provider: ast`, lifting imports, calls or extends onto file
+# nodes). A custom-provider entry names a repository script; it runs only
+# after `devgraph config scripts trust`, only in the script sandbox container.
+# Nothing else in this file is ever run as code.
 #
-# Built-in node labels (inherited with `extends: default`; never redeclare one):
+# Built-in node labels (inherited with `extends: default`; redeclare one only
+# to add metadata: the label with `metadata` and no `key`):
 {labels}
 #
 # Built-in relationship types (reuse one between your own types with

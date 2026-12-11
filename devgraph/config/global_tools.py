@@ -51,7 +51,15 @@ def load_global_tools(path: Path | None = None) -> ProjectTools | None:
         raise ProjectToolsError(f"{path}: cannot be read: {exc}") from exc
     except UnicodeDecodeError as exc:
         raise ProjectToolsError(f"{path}: is not valid UTF-8: {exc}") from exc
-    return parse_project_tools(text, path)
+    return refuse_scripts(parse_project_tools(text, path), path)
+
+
+def refuse_scripts(tools: ProjectTools, path: Path) -> ProjectTools:
+    """A global tool can't be a script tool: scripts are repository files, trusted per repository."""
+    scripts = [tool.name for tool in tools.tools if tool.kind == "script"]
+    if scripts:
+        raise ProjectToolsError(f"{path}: script tools can only be declared in a repository: {', '.join(scripts)}")
+    return tools
 
 
 def global_tools_fingerprint(path: Path | None = None) -> bytes | str:
@@ -76,7 +84,7 @@ def global_tools_text(tool_mappings: list[dict], path: Path | None = None) -> st
         text = json.dumps(document, indent=2, ensure_ascii=False) + "\n"
     except (TypeError, ValueError) as exc:  # a value the schema coerces but JSON can't hold (bytes)
         raise ProjectToolsError(f"{path}: a tool holds a value JSON cannot store: {exc}") from exc
-    parse_project_tools(text, path)
+    refuse_scripts(parse_project_tools(text, path), path)
     return text
 
 

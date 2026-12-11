@@ -1475,7 +1475,7 @@ def test_the_runbook_example_validates(tmp_path):
 
 
 def test_docs_is_a_node_source_and_relationship_provider():
-    assert project_schema.NODE_SOURCE_PROVIDERS == ("filesystem", "docs")
+    assert project_schema.NODE_SOURCE_PROVIDERS == ("filesystem", "docs", "custom")
     assert "docs" in PROVIDER_KINDS
 
 

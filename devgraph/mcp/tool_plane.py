@@ -23,7 +23,12 @@ from pathlib import Path
 from typing import Any
 
 from devgraph.config import project_trust
-from devgraph.config.global_tools import GLOBAL_TOOLS_FILENAME, global_tools_fingerprint, global_tools_path
+from devgraph.config.global_tools import (
+    GLOBAL_TOOLS_FILENAME,
+    global_tools_fingerprint,
+    global_tools_path,
+    refuse_scripts,
+)
 from devgraph.config.project_switch import project_config_enabled
 from devgraph.config.project_tools import (
     INJECTED_PARAMETER,
@@ -189,6 +194,8 @@ def make_tool_function(
     `layer` ("project" or "global") names where the tool came from in its errors.
     """
     notices = list(notices or [])
+    if tool.kind != "cypher":
+        raise ValueError(f"{tool.kind} tools are not served by this version")
 
     def call(**kwargs: Any) -> dict[str, Any]:
         params = {
@@ -415,7 +422,7 @@ def _global_layer(repo: Any, fingerprint: bytes | str, last_good: ProjectTools |
         )
         return _Resolved()
     try:
-        declared = _parse_bytes(path, fingerprint)
+        declared = refuse_scripts(_parse_bytes(path, fingerprint), path)
     except ProjectToolsError as exc:
         reason = str(exc).splitlines()[0]
         if last_good is None:
@@ -606,7 +613,8 @@ class ProjectToolPlane:
         if repo is not None and status.tools_file is not None and fingerprint is not None:
             self._last_good = _parse_fingerprint(repo, fingerprint)
         if status.global_tools_file is not None and global_fingerprint is not None:
-            self._global_last_good = _parse_bytes(global_tools_path(), global_fingerprint)
+            self._global_last_good = refuse_scripts(_parse_bytes(global_tools_path(), global_fingerprint),
+                                                    global_tools_path())
 
     def _resolved(self) -> dict[str, tuple[str, CypherTool]]:
         return {name: (self.status.origins[name], self.status.definitions[name]) for name in self.status.served}

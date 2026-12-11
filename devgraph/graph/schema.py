@@ -34,6 +34,49 @@ NODE_LABELS: tuple[str, ...] = (
     "Issue",
 )
 
+#: The label of a version-control change node (the git-history sync's commits).
+COMMIT_LABEL = "Commit"
+
+#: The schema format version: `version:` of a devgraph.schema.yaml, and every
+#: node's fixed `schema_version` metadata.
+SCHEMA_VERSION = 1
+
+#: The prefix of a built-in extractor's `extractor` value. Schema providers
+#: write their bare name ("filesystem", "docs", "git", "ast", "custom").
+BUILTIN_EXTRACTOR_PREFIX = "builtin:"
+
+_CODE_LANGUAGES = {
+    ".py": "python", ".cs": "csharp", ".java": "java", ".rs": "rust", ".kt": "kotlin", ".kts": "kotlin",
+    ".go": "go", ".cpp": "cpp", ".cc": "cpp", ".cxx": "cpp", ".h": "cpp", ".hpp": "cpp",
+    **dict.fromkeys((".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"), "jsts"),
+}
+_EXTRACTOR_BY_LABEL = {
+    **dict.fromkeys(("Service", "Container", "Volume", "Network"), "containers"),
+    "Endpoint": "apis",
+    **dict.fromkeys(("Database", "VectorStore", "Queue", "Cache"), "datastores"),
+    **dict.fromkeys(("Requirement", "DesignDecision", "ArchitectureNote"), "docs_notes"),
+    "Document": "mentions",
+    "Commit": "git_history",
+    **dict.fromkeys(("PullRequest", "Issue"), "pr_issues"),
+    "Repository": "registry",
+}
+
+
+def builtin_extractor(label: str, name: str, properties: dict) -> str:
+    """The fixed `extractor` metadata of a built-in node: which built-in extractor wrote it.
+
+    Code nodes are named by their file's language (`builtin:python`); a
+    file-less code node (a route's handler stub) by `builtin:apis`.
+    """
+    if label in ("Module", "Function", "Class"):
+        path = properties.get("file") or properties.get("source_file") or (name if label == "Module" else None)
+        if not path:
+            return BUILTIN_EXTRACTOR_PREFIX + "apis"
+        dot = path.rfind(".")
+        language = _CODE_LANGUAGES.get(path[dot:].lower()) if dot > path.rfind("/") else None
+        return BUILTIN_EXTRACTOR_PREFIX + (language or "code")
+    return BUILTIN_EXTRACTOR_PREFIX + _EXTRACTOR_BY_LABEL.get(label, "code")
+
 RELATIONSHIP_TYPES: tuple[str, ...] = (
     "CONTAINS",
     "CALLS",
@@ -79,9 +122,11 @@ RELATIONSHIP_TYPES: tuple[str, ...] = (
 # `owner` (its identity within its file, see FILE_SCOPED_LABELS) and a C#
 # symbol's `proj` (its project's directory) are not reserved: only a node
 # with a `file` has one, which no declared type's node has, so a declared
-# `owner` field (a runbook's front matter) stays the user's.
+# `owner` field (a runbook's front matter) stays the user's. Every node also
+# carries the fixed metadata `extractor` (which extractor or provider wrote it)
+# and `schema_version` (the schema format it was written under, SCHEMA_VERSION).
 RESERVED_NODE_PROPERTIES: frozenset[str] = frozenset({
-    "repo_id", "name", "file", "source_file", "source", "sources", "claims", "extractor",
+    "repo_id", "name", "file", "source_file", "source", "sources", "claims", "extractor", "schema_version",
     "name_refs", "name_ref_targets", "name_ref_sources", "name_ref_visible", "mkeys", "mkeys_stale",
     "shared_claims", "route_mounts", "route_exports", "route_prefixes", "heir_open",
 })
@@ -92,7 +137,7 @@ RESERVED_NODE_PROPERTIES: frozenset[str] = frozenset({
 # hidden wherever a node's properties are shown (describe_node, the
 # dashboard's node inspector).
 INTERNAL_NODE_PROPERTIES: frozenset[str] = frozenset({
-    "claims", "extractor", "name_refs", "name_ref_targets", "name_ref_sources", "name_ref_visible", "mkeys",
+    "claims", "extractor", "schema_version", "name_refs", "name_ref_targets", "name_ref_sources", "name_ref_visible", "mkeys",
     "mkeys_stale", "shared_claims", "route_mounts", "route_exports", "route_prefixes", "skipped_files",
     "heir_open", "scan_owner", "scan_heartbeat",
 })

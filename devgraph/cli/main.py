@@ -3220,7 +3220,15 @@ def config_tools_trust(
             shape = f"{p.type}, " + ("required" if p.required else f"optional, default {p.default!r}")
             line = f"  parameter {p.name} ({shape})" + (f": {p.description}" if p.description else "")
             console.print(escape(line), highlight=False, soft_wrap=True)
-        console.print(escape(tool.cypher.rstrip()), highlight=False, soft_wrap=True)
+        if tool.kind != "cypher":
+            console.print(escape(f"  kind: {tool.kind}"), highlight=False)
+        if tool.script:
+            console.print(escape(f"  script: {tool.script} (runs only once trusted with `devgraph config scripts trust`)"),
+                          highlight=False, soft_wrap=True)
+        for step in tool.steps:
+            console.print(escape(f"  step {step.name}: {step.tool} {step.args}"), highlight=False, soft_wrap=True)
+        if tool.cypher:
+            console.print(escape(tool.cypher.rstrip()), highlight=False, soft_wrap=True)
     if not declared.tools:
         console.print("(no tools)")
     console.print(f"\nsha256: {escape(digest)}")
