@@ -35,6 +35,7 @@ from devgraph.indexer.source_text import decode_source_as, declared_encoding, is
 from devgraph.paths import is_within
 from devgraph.test_paths import TEST_PATH_CYPHER, is_test_path
 from devgraph.registry.store import RepoRegistry
+from devgraph.source_control import provider_for
 from devgraph.analytics.insights import INSIGHT_METRICS, community_members, read_insights, top_nodes
 
 import re
@@ -2114,7 +2115,7 @@ def compare_branches(
 
     record = _registered(registry, repo_id)
     try:
-        with git_compare.open_comparison(record.path, repo_id, branch_a, branch_b) as comparison:
+        with provider_for(record).open_comparison(record.path, repo_id, branch_a, branch_b) as comparison:
             detailed = git_compare.symbol_detail(comparison)
     except git_compare.CompareError as exc:
         raise ToolError(str(exc)) from exc
@@ -2391,7 +2392,7 @@ def impact_analysis_for_diff(
     _at_least(1, max_results=max_results)
     notices: list[str] = []
     try:
-        with git_compare.open_comparison(
+        with provider_for(record).open_comparison(
             record.path, repo_id, base_ref, head_ref,
             arg_names=("base_ref", "head_ref"), tool="impact_analysis_for_diff",
         ) as comparison:

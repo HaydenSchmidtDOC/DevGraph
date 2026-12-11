@@ -42,7 +42,7 @@ from devgraph.graph.engine import (
 )
 from devgraph.indexer.dispatch import full_scan, full_scan_elsewhere
 from devgraph.indexer.docs.extractor import index_file as index_doc_file
-from devgraph.indexer.git_history.extractor import sync_git_history
+from devgraph.source_control import sync_history
 from devgraph.indexer.walk import TOO_LARGE, RepoRootUnavailable, check_repo_root, repo_root_problem
 from devgraph.paths import is_within, is_within_directory, read_bounded, same_directory
 from devgraph.registry.store import RepoRegistry
@@ -168,7 +168,7 @@ def add(
 
                     if full:
                         try:
-                            result = sync_git_history(engine, registry, record.repo_id)
+                            result = sync_history(engine, registry, record.repo_id)
                             console.print(f"[green][OK][/green] Indexed {result['commits_indexed']} commit(s)")
                         except Exception as e:
                             console.print(
@@ -440,7 +440,7 @@ def rescan(
                 _print_skipped(skipped)
 
                 # Always reconcile git history on a rescan — not just with
-                # --full. sync_git_history is a cheap no-op when HEAD hasn't
+                # --full. A history sync is a cheap no-op when HEAD hasn't
                 # moved, and it's the only path that heals a rewritten
                 # history (force-push, pruned branch): without it, orphaned
                 # Commit nodes linger forever. --full additionally forces a
@@ -448,7 +448,7 @@ def rescan(
                 # MODIFIES edges destroyed by the old replace_file_nodes
                 # blanket-delete bug.
                 try:
-                    result = sync_git_history(engine, registry, repo_id, force=full)
+                    result = sync_history(engine, registry, repo_id, force=full)
                     if result["commits_indexed"] or result["commits_deleted"]:
                         console.print(
                             f"[green][OK][/green] History: {result['commits_indexed']} commit(s) indexed, "
@@ -741,7 +741,7 @@ def index_history(
             try:
                 _refuse_foreign_graph_data(engine, repo)
                 engine.init_schema()
-                result = sync_git_history(engine, registry, repo_id, max_count=max_count)
+                result = sync_history(engine, registry, repo_id, max_count=max_count)
                 console.print(f"[green][OK][/green] Indexed {result['commits_indexed']} new commit(s) for {escape(repo_id)}")
             finally:
                 engine.close()

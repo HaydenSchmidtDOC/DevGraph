@@ -9,7 +9,7 @@ import pytest
 from devgraph.graph.engine import GraphEngine
 from devgraph.indexer.dispatch import full_scan
 from devgraph.registry.store import RepoRegistry
-from devgraph.indexer.git_history.extractor import sync_git_history
+from devgraph.source_control import provider_for
 from tests.source_control.snapshot_helpers import build_git_repo, check_snapshot, graph_snapshot
 
 
@@ -34,7 +34,7 @@ def test_git_repo_graph_identical_to_master_snapshot(engine, tmp_path: Path):
     try:
         engine.upsert_repository(record.repo_id, "demo", str(root))
         full_scan(engine, record.repo_id, root)
-        sync_git_history(engine, registry, record.repo_id)
+        provider_for(registry.get(record.repo_id)).sync_history(engine, registry, record.repo_id)
         check_snapshot("git_demo_graph", graph_snapshot(engine, record.repo_id))
     finally:
         engine.delete_repository(record.repo_id)

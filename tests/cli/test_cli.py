@@ -1055,7 +1055,7 @@ def test_cli_rescan_provisions_the_repositorys_declared_constraints(
          patch.object(cli_main, "get_settings", return_value=_mock_settings(db_path)), \
          patch.object(cli_main, "GraphEngine", lambda *a, **k: engine), \
          patch.object(cli_main, "full_scan", lambda *a, **k: 3), \
-         patch.object(cli_main, "sync_git_history",
+         patch.object(cli_main, "sync_history",
                       lambda *a, **k: {"commits_indexed": 0, "commits_deleted": 0}):
         result = runner.invoke(app, ["rescan", repo_id])
 
@@ -1081,7 +1081,7 @@ def test_cli_rescan_says_it_waits_for_a_full_scan_another_process_is_running(run
          patch.object(cli_main, "get_settings", return_value=_mock_settings(db_path)), \
          patch.object(cli_main, "GraphEngine", lambda *a, **k: engine), \
          patch.object(cli_main, "full_scan", lambda *a, **k: 3), \
-         patch.object(cli_main, "sync_git_history",
+         patch.object(cli_main, "sync_history",
                       lambda *a, **k: {"commits_indexed": 0, "commits_deleted": 0}):
         result = runner.invoke(app, ["rescan", repo_id])
 
@@ -1110,7 +1110,7 @@ def test_cli_rescan_without_a_schema_file_provisions_only_the_builtins(
          patch.object(cli_main, "get_settings", return_value=_mock_settings(db_path)), \
          patch.object(cli_main, "GraphEngine", lambda *a, **k: engine), \
          patch.object(cli_main, "full_scan", lambda *a, **k: 0), \
-         patch.object(cli_main, "sync_git_history",
+         patch.object(cli_main, "sync_history",
                       lambda *a, **k: {"commits_indexed": 0, "commits_deleted": 0}):
         result = runner.invoke(app, ["rescan", repo_id])
 
@@ -1226,7 +1226,7 @@ def test_cli_add_and_rescan_stamp_the_start_of_the_scan(runner, temp_registry_db
          patch.object(cli_main, "GraphEngine", lambda *a, **k: _StubEngine()), \
          patch.object(cli_main, "full_scan", scan), \
          patch.object(cli_main, "datetime", fake_datetime), \
-         patch.object(cli_main, "sync_git_history",
+         patch.object(cli_main, "sync_history",
                       lambda *a, **k: {"commits_indexed": 0, "commits_deleted": 0}):
         result = runner.invoke(app, [command, "plain" if command == "rescan" else str(repo)])
 
@@ -1261,7 +1261,7 @@ def test_cli_add_and_rescan_report_skipped_files(runner, temp_registry_db, tmp_p
          patch.object(cli_main, "get_settings", return_value=_mock_settings(db_path)), \
          patch.object(cli_main, "GraphEngine", lambda *a, **k: _StubEngine()), \
          patch.object(cli_main, "full_scan", scan), \
-         patch.object(cli_main, "sync_git_history",
+         patch.object(cli_main, "sync_history",
                       lambda *a, **k: {"commits_indexed": 0, "commits_deleted": 0}):
         result = runner.invoke(app, [command, "plain" if command == "rescan" else str(repo)])
 
