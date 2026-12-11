@@ -1,0 +1,4647 @@
+{
+ "node_counts": {
+  "Class": 4,
+  "Commit": 3,
+  "Container": 1,
+  "Function": 37,
+  "Module": 22,
+  "Repository": 1,
+  "Service": 2
+ },
+ "nodes": [
+  {
+   "file": "app/service.py",
+   "labels": [
+    "Class"
+   ],
+   "name": "Service",
+   "owner": "",
+   "props": {
+    "decorators": [],
+    "end_line": 6,
+    "file": "app/service.py",
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "Service",
+    "owner": "",
+    "start_line": 4,
+    "type": "class"
+   }
+  },
+  {
+   "file": "app/service.py",
+   "labels": [
+    "Function"
+   ],
+   "name": "handle",
+   "owner": "Service",
+   "props": {
+    "decorators": [],
+    "end_line": 6,
+    "file": "app/service.py",
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "handle",
+    "owner": "Service",
+    "start_line": 5,
+    "type": "function"
+   }
+  },
+  {
+   "file": "app/store.py",
+   "labels": [
+    "Function"
+   ],
+   "name": "save",
+   "owner": "",
+   "props": {
+    "decorators": [],
+    "end_line": 2,
+    "file": "app/store.py",
+    "last_modified_at": "2024-02-03T11:30:00+00:00",
+    "name": "save",
+    "owner": "",
+    "start_line": 1,
+    "type": "function"
+   }
+  },
+  {
+   "file": "docker-compose.yml",
+   "labels": [
+    "Service"
+   ],
+   "name": "api",
+   "owner": "",
+   "props": {
+    "build_context": "app",
+    "file": "docker-compose.yml",
+    "name": "api",
+    "owner": "",
+    "source": "docker-compose.yml"
+   }
+  },
+  {
+   "file": "docker-compose.yml",
+   "labels": [
+    "Service"
+   ],
+   "name": "db",
+   "owner": "",
+   "props": {
+    "file": "docker-compose.yml",
+    "name": "db",
+    "owner": "",
+    "source": "docker-compose.yml"
+   }
+  },
+  {
+   "file": "web/public/analytics.js",
+   "labels": [
+    "Function"
+   ],
+   "name": "trackEvent",
+   "owner": "",
+   "props": {
+    "end_line": 4,
+    "file": "web/public/analytics.js",
+    "name": "trackEvent",
+    "owner": "",
+    "start_line": 2,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/public/legacy.js",
+   "labels": [
+    "Function"
+   ],
+   "name": "formatDate",
+   "owner": "",
+   "props": {
+    "end_line": 4,
+    "file": "web/public/legacy.js",
+    "name": "formatDate",
+    "owner": "",
+    "start_line": 2,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/public/legacy.js",
+   "labels": [
+    "Function"
+   ],
+   "name": "initLegacy",
+   "owner": "",
+   "props": {
+    "end_line": 10,
+    "file": "web/public/legacy.js",
+    "name": "initLegacy",
+    "owner": "",
+    "start_line": 6,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/App.tsx",
+   "labels": [
+    "Function"
+   ],
+   "name": "App",
+   "owner": "",
+   "props": {
+    "end_line": 7,
+    "file": "web/src/App.tsx",
+    "name": "App",
+    "owner": "",
+    "start_line": 4,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/api/http.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "check",
+   "owner": "",
+   "props": {
+    "end_line": 14,
+    "file": "web/src/api/http.ts",
+    "name": "check",
+    "owner": "",
+    "start_line": 11,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/api/http.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "get",
+   "owner": "",
+   "props": {
+    "end_line": 4,
+    "file": "web/src/api/http.ts",
+    "name": "get",
+    "owner": "",
+    "start_line": 1,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/api/http.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "put",
+   "owner": "",
+   "props": {
+    "end_line": 9,
+    "file": "web/src/api/http.ts",
+    "name": "put",
+    "owner": "",
+    "start_line": 6,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/api/posts.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "fetchPosts",
+   "owner": "",
+   "props": {
+    "end_line": 5,
+    "file": "web/src/api/posts.ts",
+    "name": "fetchPosts",
+    "owner": "",
+    "start_line": 3,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/api/users.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "fetchUser",
+   "owner": "",
+   "props": {
+    "end_line": 10,
+    "file": "web/src/api/users.ts",
+    "name": "fetchUser",
+    "owner": "",
+    "start_line": 8,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/api/users.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "save",
+   "owner": "",
+   "props": {
+    "end_line": 6,
+    "file": "web/src/api/users.ts",
+    "name": "save",
+    "owner": "",
+    "start_line": 4,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/lib/helpers.js",
+   "labels": [
+    "Function"
+   ],
+   "name": "formatName",
+   "owner": "",
+   "props": {
+    "end_line": 10,
+    "file": "web/src/lib/helpers.js",
+    "name": "formatName",
+    "owner": "",
+    "start_line": 8,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/lib/helpers.js",
+   "labels": [
+    "Function"
+   ],
+   "name": "save",
+   "owner": "",
+   "props": {
+    "end_line": 6,
+    "file": "web/src/lib/helpers.js",
+    "name": "save",
+    "owner": "",
+    "start_line": 4,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/lib/logger.ts",
+   "labels": [
+    "Class"
+   ],
+   "name": "Logger",
+   "owner": "",
+   "props": {
+    "end_line": 5,
+    "file": "web/src/lib/logger.ts",
+    "name": "Logger",
+    "owner": "",
+    "start_line": 1,
+    "type": "class"
+   }
+  },
+  {
+   "file": "web/src/lib/logger.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "info",
+   "owner": "Logger",
+   "props": {
+    "end_line": 4,
+    "file": "web/src/lib/logger.ts",
+    "name": "info",
+    "owner": "Logger",
+    "start_line": 2,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/lib/session.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "loadSession",
+   "owner": "",
+   "props": {
+    "end_line": 7,
+    "file": "web/src/lib/session.ts",
+    "name": "loadSession",
+    "owner": "",
+    "start_line": 4,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/lib/session.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "parseSession",
+   "owner": "",
+   "props": {
+    "end_line": 11,
+    "file": "web/src/lib/session.ts",
+    "name": "parseSession",
+    "owner": "",
+    "start_line": 9,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/lib/storage.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "getItem",
+   "owner": "",
+   "props": {
+    "end_line": 3,
+    "file": "web/src/lib/storage.ts",
+    "name": "getItem",
+    "owner": "",
+    "start_line": 1,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/lib/storage.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "setItem",
+   "owner": "",
+   "props": {
+    "end_line": 7,
+    "file": "web/src/lib/storage.ts",
+    "name": "setItem",
+    "owner": "",
+    "start_line": 5,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/lib/text.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "capitalize",
+   "owner": "",
+   "props": {
+    "end_line": 3,
+    "file": "web/src/lib/text.ts",
+    "name": "capitalize",
+    "owner": "",
+    "start_line": 1,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/lib/text.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "formatDate",
+   "owner": "",
+   "props": {
+    "end_line": 7,
+    "file": "web/src/lib/text.ts",
+    "name": "formatDate",
+    "owner": "",
+    "start_line": 5,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/main.tsx",
+   "labels": [
+    "Function"
+   ],
+   "name": "mount",
+   "owner": "",
+   "props": {
+    "end_line": 6,
+    "file": "web/src/main.tsx",
+    "name": "mount",
+    "owner": "",
+    "start_line": 4,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/pages/Profile.tsx",
+   "labels": [
+    "Function"
+   ],
+   "name": "Profile",
+   "owner": "",
+   "props": {
+    "end_line": 19,
+    "file": "web/src/pages/Profile.tsx",
+    "name": "Profile",
+    "owner": "",
+    "start_line": 15,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/pages/Profile.tsx",
+   "labels": [
+    "Function"
+   ],
+   "name": "loadPosts",
+   "owner": "",
+   "props": {
+    "end_line": 13,
+    "file": "web/src/pages/Profile.tsx",
+    "name": "loadPosts",
+    "owner": "",
+    "start_line": 11,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/pages/Profile.tsx",
+   "labels": [
+    "Function"
+   ],
+   "name": "persistProfile",
+   "owner": "",
+   "props": {
+    "end_line": 9,
+    "file": "web/src/pages/Profile.tsx",
+    "name": "persistProfile",
+    "owner": "",
+    "start_line": 7,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/pages/Settings.tsx",
+   "labels": [
+    "Function"
+   ],
+   "name": "Settings",
+   "owner": "",
+   "props": {
+    "end_line": 24,
+    "file": "web/src/pages/Settings.tsx",
+    "name": "Settings",
+    "owner": "",
+    "start_line": 21,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/pages/Settings.tsx",
+   "labels": [
+    "Function"
+   ],
+   "name": "keepDraft",
+   "owner": "",
+   "props": {
+    "end_line": 14,
+    "file": "web/src/pages/Settings.tsx",
+    "name": "keepDraft",
+    "owner": "",
+    "start_line": 12,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/pages/Settings.tsx",
+   "labels": [
+    "Function"
+   ],
+   "name": "loadSettings",
+   "owner": "",
+   "props": {
+    "end_line": 10,
+    "file": "web/src/pages/Settings.tsx",
+    "name": "loadSettings",
+    "owner": "",
+    "start_line": 8,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/pages/Settings.tsx",
+   "labels": [
+    "Function"
+   ],
+   "name": "renameUser",
+   "owner": "",
+   "props": {
+    "end_line": 19,
+    "file": "web/src/pages/Settings.tsx",
+    "name": "renameUser",
+    "owner": "",
+    "start_line": 16,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/services/UserRepo.ts",
+   "labels": [
+    "Class"
+   ],
+   "name": "UserRepo",
+   "owner": "",
+   "props": {
+    "end_line": 18,
+    "file": "web/src/services/UserRepo.ts",
+    "name": "UserRepo",
+    "owner": "",
+    "start_line": 3,
+    "type": "class"
+   }
+  },
+  {
+   "file": "web/src/services/UserRepo.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "all",
+   "owner": "UserRepo",
+   "props": {
+    "end_line": 17,
+    "file": "web/src/services/UserRepo.ts",
+    "name": "all",
+    "owner": "UserRepo",
+    "start_line": 15,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/services/UserRepo.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "find",
+   "owner": "UserRepo",
+   "props": {
+    "end_line": 8,
+    "file": "web/src/services/UserRepo.ts",
+    "name": "find",
+    "owner": "UserRepo",
+    "start_line": 6,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/services/UserRepo.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "save",
+   "owner": "UserRepo",
+   "props": {
+    "end_line": 13,
+    "file": "web/src/services/UserRepo.ts",
+    "name": "save",
+    "owner": "UserRepo",
+    "start_line": 10,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/services/UserService.ts",
+   "labels": [
+    "Class"
+   ],
+   "name": "UserService",
+   "owner": "",
+   "props": {
+    "end_line": 25,
+    "file": "web/src/services/UserService.ts",
+    "name": "UserService",
+    "owner": "",
+    "start_line": 5,
+    "type": "class"
+   }
+  },
+  {
+   "file": "web/src/services/UserService.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "constructor",
+   "owner": "UserService",
+   "props": {
+    "end_line": 6,
+    "file": "web/src/services/UserService.ts",
+    "name": "constructor",
+    "owner": "UserService",
+    "start_line": 6,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/services/UserService.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "count",
+   "owner": "UserService",
+   "props": {
+    "end_line": 16,
+    "file": "web/src/services/UserService.ts",
+    "name": "count",
+    "owner": "UserService",
+    "start_line": 14,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/services/UserService.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "describe",
+   "owner": "UserService",
+   "props": {
+    "end_line": 24,
+    "file": "web/src/services/UserService.ts",
+    "name": "describe",
+    "owner": "UserService",
+    "start_line": 22,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/services/UserService.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "label",
+   "owner": "UserService",
+   "props": {
+    "end_line": 20,
+    "file": "web/src/services/UserService.ts",
+    "name": "label",
+    "owner": "UserService",
+    "start_line": 18,
+    "type": "function"
+   }
+  },
+  {
+   "file": "web/src/services/UserService.ts",
+   "labels": [
+    "Function"
+   ],
+   "name": "rename",
+   "owner": "UserService",
+   "props": {
+    "end_line": 12,
+    "file": "web/src/services/UserService.ts",
+    "name": "rename",
+    "owner": "UserService",
+    "start_line": 8,
+    "type": "function"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Commit"
+   ],
+   "name": "add1eaf2f62f955cf933e8047bac2518b2ae0c1f",
+   "owner": null,
+   "props": {
+    "author": "Ana Example",
+    "authored_date": "2024-03-04T12:45:00+00:00",
+    "message": "Drop the readme line",
+    "name": "add1eaf2f62f955cf933e8047bac2518b2ae0c1f"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Commit"
+   ],
+   "name": "b54d7b3ba2895fd650e8a57d285f75010cdab4d1",
+   "owner": null,
+   "props": {
+    "author": "Ben Example",
+    "authored_date": "2024-02-03T11:30:00+00:00",
+    "message": "Store returns a copy",
+    "name": "b54d7b3ba2895fd650e8a57d285f75010cdab4d1"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Commit"
+   ],
+   "name": "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+   "owner": null,
+   "props": {
+    "author": "Ana Example",
+    "authored_date": "2024-01-02T10:00:00+00:00",
+    "message": "Initial import",
+    "name": "d38e089bbaeddd3c18940b053c78fced62fc0b76"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Container"
+   ],
+   "name": "postgres",
+   "owner": null,
+   "props": {
+    "claims": "{\"docker-compose.yml\": {\"image\": \"postgres:16\", \"source\": \"docker-compose.yml\"}}",
+    "image": "postgres:16",
+    "name": "postgres",
+    "source": "docker-compose.yml",
+    "sources": [
+     "docker-compose.yml"
+    ]
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "app/__init__.py",
+   "owner": null,
+   "props": {
+    "basename": "__init__.py",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "app",
+    "dir_name": "app",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "app/__init__.py",
+    "name_ref_sources": [],
+    "name_ref_targets": [],
+    "name_ref_visible": [],
+    "name_refs": [],
+    "shared_claims": [],
+    "source_file": "app/__init__.py",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "app/service.py",
+   "owner": null,
+   "props": {
+    "basename": "service.py",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "app",
+    "dir_name": "app",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "app/service.py",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "app/app/store.py",
+     "app/app/store/__init__.py",
+     "app/app/store/save.py",
+     "app/app/store/save/__init__.py",
+     "app/store.py",
+     "app/store/__init__.py",
+     "app/store/save.py",
+     "app/store/save/__init__.py",
+     "save"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "CALLS\u001fFunction\u001fhandle\u001fapp/service.py\u001fFunction\u001fsave\u001fService\u001f=Service\u001fapp/app/store.py\u001c\u001eapp/app/store/\u001c\u001eapp/app/store/__init__.py\u001c\u001eapp/store.py\u001c\u001eapp/store/\u001c\u001eapp/store/__init__.py\u001c\u001fpin\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fapp/service.py\u001f\u001fModule\u001fapp/app/store.py\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fapp/service.py\u001f\u001fModule\u001fapp/app/store/__init__.py\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fapp/service.py\u001f\u001fModule\u001fapp/app/store/save.py\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fapp/service.py\u001f\u001fModule\u001fapp/app/store/save/__init__.py\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fapp/service.py\u001f\u001fModule\u001fapp/store.py\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fapp/service.py\u001f\u001fModule\u001fapp/store/__init__.py\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fapp/service.py\u001f\u001fModule\u001fapp/store/save.py\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fapp/service.py\u001f\u001fModule\u001fapp/store/save/__init__.py\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "app/service.py",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "app/store.py",
+   "owner": null,
+   "props": {
+    "basename": "store.py",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "app",
+    "dir_name": "app",
+    "heir_open": [],
+    "last_modified_at": "2024-02-03T11:30:00+00:00",
+    "name": "app/store.py",
+    "name_ref_sources": [],
+    "name_ref_targets": [],
+    "name_ref_visible": [],
+    "name_refs": [],
+    "shared_claims": [],
+    "source_file": "app/store.py",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/public/analytics.js",
+   "owner": null,
+   "props": {
+    "basename": "analytics.js",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/public",
+    "dir_name": "public",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/public/analytics.js",
+    "name_ref_sources": [],
+    "name_ref_targets": [],
+    "name_ref_visible": [],
+    "name_refs": [],
+    "shared_claims": [],
+    "source_file": "web/public/analytics.js",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/public/legacy.js",
+   "owner": null,
+   "props": {
+    "basename": "legacy.js",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/public",
+    "dir_name": "public",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/public/legacy.js",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "trackEvent"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "CALLS\u001fFunction\u001finitLegacy\u001fweb/public/legacy.js\u001fFunction\u001ftrackEvent\u001f\u001f=\u001f\u001fname\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/public/legacy.js",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/App.tsx",
+   "owner": null,
+   "props": {
+    "basename": "App.tsx",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src",
+    "dir_name": "src",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/App.tsx",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "Profile",
+     "loadSession",
+     "render",
+     "web/src/lib/session.js",
+     "web/src/lib/session.js/index.js",
+     "web/src/lib/session.js/index.jsx",
+     "web/src/lib/session.js/index.ts",
+     "web/src/lib/session.js/index.tsx",
+     "web/src/lib/session.ts",
+     "web/src/lib/session.tsx",
+     "web/src/pages/Profile.js",
+     "web/src/pages/Profile.jsx",
+     "web/src/pages/Profile.ts",
+     "web/src/pages/Profile.tsx",
+     "web/src/pages/Profile/index.js",
+     "web/src/pages/Profile/index.jsx",
+     "web/src/pages/Profile/index.ts",
+     "web/src/pages/Profile/index.tsx"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "CALLS\u001fFunction\u001fApp\u001fweb/src/App.tsx\u001fFunction\u001fProfile\u001f\u001f=\u001fweb/src/pages/Profile.js\u001c\u001eweb/src/pages/Profile.jsx\u001c\u001eweb/src/pages/Profile.ts\u001c\u001eweb/src/pages/Profile.tsx\u001c\u001eweb/src/pages/Profile/\u001c\u001eweb/src/pages/Profile/index.js\u001c\u001eweb/src/pages/Profile/index.jsx\u001c\u001eweb/src/pages/Profile/index.ts\u001c\u001eweb/src/pages/Profile/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001fApp\u001fweb/src/App.tsx\u001fFunction\u001floadSession\u001f\u001f=\u001fweb/src/lib/session.js\u001c\u001eweb/src/lib/session.js/index.js\u001c\u001eweb/src/lib/session.js/index.jsx\u001c\u001eweb/src/lib/session.js/index.ts\u001c\u001eweb/src/lib/session.js/index.tsx\u001c\u001eweb/src/lib/session.ts\u001c\u001eweb/src/lib/session.tsx\u001c\u001eweb/src/lib/session/\u001c\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001fApp\u001fweb/src/App.tsx\u001fFunction\u001frender\u001f\u001f=\u001fweb/src/pages/Profile.js\u001cProfile\u001eweb/src/pages/Profile.jsx\u001cProfile\u001eweb/src/pages/Profile.ts\u001cProfile\u001eweb/src/pages/Profile.tsx\u001cProfile\u001eweb/src/pages/Profile/index.js\u001cProfile\u001eweb/src/pages/Profile/index.jsx\u001cProfile\u001eweb/src/pages/Profile/index.ts\u001cProfile\u001eweb/src/pages/Profile/index.tsx\u001cProfile\u001fpin\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/lib/session.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/lib/session.js/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/lib/session.js/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/lib/session.js/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/lib/session.js/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/lib/session.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/lib/session.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/pages/Profile.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/pages/Profile.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/pages/Profile.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/pages/Profile/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/pages/Profile/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/pages/Profile/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/pages/Profile/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/src/App.tsx",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/api/http.ts",
+   "owner": null,
+   "props": {
+    "basename": "http.ts",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/api",
+    "dir_name": "api",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/api/http.ts",
+    "name_ref_sources": [],
+    "name_ref_targets": [],
+    "name_ref_visible": [],
+    "name_refs": [],
+    "shared_claims": [],
+    "source_file": "web/src/api/http.ts",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/api/index.ts",
+   "owner": null,
+   "props": {
+    "basename": "index.ts",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/api",
+    "dir_name": "api",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/api/index.ts",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "web/src/api/posts.js",
+     "web/src/api/posts.jsx",
+     "web/src/api/posts.ts",
+     "web/src/api/posts.tsx",
+     "web/src/api/posts/index.js",
+     "web/src/api/posts/index.jsx",
+     "web/src/api/posts/index.ts",
+     "web/src/api/posts/index.tsx",
+     "web/src/api/users.js",
+     "web/src/api/users.jsx",
+     "web/src/api/users.ts",
+     "web/src/api/users.tsx",
+     "web/src/api/users/index.js",
+     "web/src/api/users/index.jsx",
+     "web/src/api/users/index.ts",
+     "web/src/api/users/index.tsx"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/posts.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/posts.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/posts.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/posts.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/posts/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/posts/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/posts/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/posts/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/users.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/users.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/users.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/users.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/users/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/users/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/users/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/users/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/src/api/index.ts",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/api/posts.ts",
+   "owner": null,
+   "props": {
+    "basename": "posts.ts",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/api",
+    "dir_name": "api",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/api/posts.ts",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "get",
+     "web/src/api/http.js",
+     "web/src/api/http.js/index.js",
+     "web/src/api/http.js/index.jsx",
+     "web/src/api/http.js/index.ts",
+     "web/src/api/http.js/index.tsx",
+     "web/src/api/http.ts",
+     "web/src/api/http.tsx"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "CALLS\u001fFunction\u001ffetchPosts\u001fweb/src/api/posts.ts\u001fFunction\u001fget\u001f\u001f=\u001fweb/src/api/http.js\u001c\u001eweb/src/api/http.js/index.js\u001c\u001eweb/src/api/http.js/index.jsx\u001c\u001eweb/src/api/http.js/index.ts\u001c\u001eweb/src/api/http.js/index.tsx\u001c\u001eweb/src/api/http.ts\u001c\u001eweb/src/api/http.tsx\u001c\u001eweb/src/api/http/\u001c\u001fpin\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/posts.ts\u001f\u001fModule\u001fweb/src/api/http.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/posts.ts\u001f\u001fModule\u001fweb/src/api/http.js/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/posts.ts\u001f\u001fModule\u001fweb/src/api/http.js/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/posts.ts\u001f\u001fModule\u001fweb/src/api/http.js/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/posts.ts\u001f\u001fModule\u001fweb/src/api/http.js/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/posts.ts\u001f\u001fModule\u001fweb/src/api/http.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/posts.ts\u001f\u001fModule\u001fweb/src/api/http.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/src/api/posts.ts",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/api/users.ts",
+   "owner": null,
+   "props": {
+    "basename": "users.ts",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/api",
+    "dir_name": "api",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/api/users.ts",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "get",
+     "put",
+     "web/src/api/http.js",
+     "web/src/api/http.jsx",
+     "web/src/api/http.ts",
+     "web/src/api/http.tsx",
+     "web/src/api/http/index.js",
+     "web/src/api/http/index.jsx",
+     "web/src/api/http/index.ts",
+     "web/src/api/http/index.tsx",
+     "web/src/types.js",
+     "web/src/types.jsx",
+     "web/src/types.ts",
+     "web/src/types.tsx",
+     "web/src/types/index.js",
+     "web/src/types/index.jsx",
+     "web/src/types/index.ts",
+     "web/src/types/index.tsx"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "CALLS\u001fFunction\u001ffetchUser\u001fweb/src/api/users.ts\u001fFunction\u001fget\u001f\u001f=\u001fweb/src/api/http.js\u001c\u001eweb/src/api/http.jsx\u001c\u001eweb/src/api/http.ts\u001c\u001eweb/src/api/http.tsx\u001c\u001eweb/src/api/http/\u001c\u001eweb/src/api/http/index.js\u001c\u001eweb/src/api/http/index.jsx\u001c\u001eweb/src/api/http/index.ts\u001c\u001eweb/src/api/http/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001fsave\u001fweb/src/api/users.ts\u001fFunction\u001fput\u001f\u001f=\u001fweb/src/api/http.js\u001c\u001eweb/src/api/http.jsx\u001c\u001eweb/src/api/http.ts\u001c\u001eweb/src/api/http.tsx\u001c\u001eweb/src/api/http/\u001c\u001eweb/src/api/http/index.js\u001c\u001eweb/src/api/http/index.jsx\u001c\u001eweb/src/api/http/index.ts\u001c\u001eweb/src/api/http/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/api/http.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/api/http.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/api/http.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/api/http.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/api/http/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/api/http/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/api/http/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/api/http/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/types.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/types.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/types.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/types.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/types/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/types/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/types/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/types/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/src/api/users.ts",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/lib/helpers.js",
+   "owner": null,
+   "props": {
+    "basename": "helpers.js",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/lib",
+    "dir_name": "lib",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/lib/helpers.js",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "capitalize",
+     "setItem",
+     "web/lodash.js",
+     "web/lodash.jsx",
+     "web/lodash.ts",
+     "web/lodash.tsx",
+     "web/lodash/index.js",
+     "web/lodash/index.jsx",
+     "web/lodash/index.ts",
+     "web/lodash/index.tsx",
+     "web/src/lib/storage.js",
+     "web/src/lib/storage.jsx",
+     "web/src/lib/storage.ts",
+     "web/src/lib/storage.tsx",
+     "web/src/lib/storage/index.js",
+     "web/src/lib/storage/index.jsx",
+     "web/src/lib/storage/index.ts",
+     "web/src/lib/storage/index.tsx"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "CALLS\u001fFunction\u001fformatName\u001fweb/src/lib/helpers.js\u001fFunction\u001fcapitalize\u001f\u001f=\u001fweb/lodash.js\u001eweb/lodash.jsx\u001eweb/lodash.ts\u001eweb/lodash.tsx\u001eweb/lodash/\u001eweb/lodash/index.js\u001eweb/lodash/index.jsx\u001eweb/lodash/index.ts\u001eweb/lodash/index.tsx\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001fsave\u001fweb/src/lib/helpers.js\u001fFunction\u001fsetItem\u001f\u001f=\u001fweb/src/lib/storage.js\u001c\u001eweb/src/lib/storage.jsx\u001c\u001eweb/src/lib/storage.ts\u001c\u001eweb/src/lib/storage.tsx\u001c\u001eweb/src/lib/storage/\u001c\u001eweb/src/lib/storage/index.js\u001c\u001eweb/src/lib/storage/index.jsx\u001c\u001eweb/src/lib/storage/index.ts\u001c\u001eweb/src/lib/storage/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/lodash.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/lodash.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/lodash.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/lodash.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/lodash/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/lodash/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/lodash/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/lodash/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/src/lib/storage.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/src/lib/storage.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/src/lib/storage.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/src/lib/storage.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/src/lib/storage/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/src/lib/storage/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/src/lib/storage/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/src/lib/storage/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/src/lib/helpers.js",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/lib/logger.ts",
+   "owner": null,
+   "props": {
+    "basename": "logger.ts",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/lib",
+    "dir_name": "lib",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/lib/logger.ts",
+    "name_ref_sources": [],
+    "name_ref_targets": [],
+    "name_ref_visible": [],
+    "name_refs": [],
+    "shared_claims": [],
+    "source_file": "web/src/lib/logger.ts",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/lib/session.ts",
+   "owner": null,
+   "props": {
+    "basename": "session.ts",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/lib",
+    "dir_name": "lib",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/lib/session.ts",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "getItem",
+     "web/src/lib/storage.js",
+     "web/src/lib/storage.jsx",
+     "web/src/lib/storage.ts",
+     "web/src/lib/storage.tsx",
+     "web/src/lib/storage/index.js",
+     "web/src/lib/storage/index.jsx",
+     "web/src/lib/storage/index.ts",
+     "web/src/lib/storage/index.tsx",
+     "web/src/types.js",
+     "web/src/types.jsx",
+     "web/src/types.ts",
+     "web/src/types.tsx",
+     "web/src/types/index.js",
+     "web/src/types/index.jsx",
+     "web/src/types/index.ts",
+     "web/src/types/index.tsx"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "CALLS\u001fFunction\u001floadSession\u001fweb/src/lib/session.ts\u001fFunction\u001fgetItem\u001f\u001f=\u001fweb/src/lib/storage.js\u001c\u001eweb/src/lib/storage.jsx\u001c\u001eweb/src/lib/storage.ts\u001c\u001eweb/src/lib/storage.tsx\u001c\u001eweb/src/lib/storage/\u001c\u001eweb/src/lib/storage/index.js\u001c\u001eweb/src/lib/storage/index.jsx\u001c\u001eweb/src/lib/storage/index.ts\u001c\u001eweb/src/lib/storage/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/lib/storage.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/lib/storage.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/lib/storage.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/lib/storage.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/lib/storage/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/lib/storage/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/lib/storage/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/lib/storage/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/types.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/types.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/types.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/types.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/types/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/types/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/types/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/types/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/src/lib/session.ts",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/lib/storage.ts",
+   "owner": null,
+   "props": {
+    "basename": "storage.ts",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/lib",
+    "dir_name": "lib",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/lib/storage.ts",
+    "name_ref_sources": [],
+    "name_ref_targets": [],
+    "name_ref_visible": [],
+    "name_refs": [],
+    "shared_claims": [],
+    "source_file": "web/src/lib/storage.ts",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/lib/text.ts",
+   "owner": null,
+   "props": {
+    "basename": "text.ts",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/lib",
+    "dir_name": "lib",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/lib/text.ts",
+    "name_ref_sources": [],
+    "name_ref_targets": [],
+    "name_ref_visible": [],
+    "name_refs": [],
+    "shared_claims": [],
+    "source_file": "web/src/lib/text.ts",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/main.tsx",
+   "owner": null,
+   "props": {
+    "basename": "main.tsx",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src",
+    "dir_name": "src",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/main.tsx",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "App",
+     "createRoot",
+     "render",
+     "web/react-dom/client.js",
+     "web/react-dom/client.jsx",
+     "web/react-dom/client.ts",
+     "web/react-dom/client.tsx",
+     "web/react-dom/client/index.js",
+     "web/react-dom/client/index.jsx",
+     "web/react-dom/client/index.ts",
+     "web/react-dom/client/index.tsx",
+     "web/src/App.js",
+     "web/src/App.jsx",
+     "web/src/App.ts",
+     "web/src/App.tsx",
+     "web/src/App/index.js",
+     "web/src/App/index.jsx",
+     "web/src/App/index.ts",
+     "web/src/App/index.tsx"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "CALLS\u001fFunction\u001fmount\u001fweb/src/main.tsx\u001fFunction\u001fApp\u001f\u001f=\u001fweb/src/App.js\u001c\u001eweb/src/App.jsx\u001c\u001eweb/src/App.ts\u001c\u001eweb/src/App.tsx\u001c\u001eweb/src/App/\u001c\u001eweb/src/App/index.js\u001c\u001eweb/src/App/index.jsx\u001c\u001eweb/src/App/index.ts\u001c\u001eweb/src/App/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001fmount\u001fweb/src/main.tsx\u001fFunction\u001fcreateRoot\u001f\u001f=\u001fweb/react-dom/client.js\u001c\u001eweb/react-dom/client.jsx\u001c\u001eweb/react-dom/client.ts\u001c\u001eweb/react-dom/client.tsx\u001c\u001eweb/react-dom/client/\u001c\u001eweb/react-dom/client/index.js\u001c\u001eweb/react-dom/client/index.jsx\u001c\u001eweb/react-dom/client/index.ts\u001c\u001eweb/react-dom/client/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001fmount\u001fweb/src/main.tsx\u001fFunction\u001frender\u001f\u001f=\u001fweb/src/App.js\u001cApp\u001eweb/src/App.jsx\u001cApp\u001eweb/src/App.ts\u001cApp\u001eweb/src/App.tsx\u001cApp\u001eweb/src/App/index.js\u001cApp\u001eweb/src/App/index.jsx\u001cApp\u001eweb/src/App/index.ts\u001cApp\u001eweb/src/App/index.tsx\u001cApp\u001fpin\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/react-dom/client.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/react-dom/client.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/react-dom/client.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/react-dom/client.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/react-dom/client/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/react-dom/client/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/react-dom/client/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/react-dom/client/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/src/App.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/src/App.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/src/App.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/src/App.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/src/App/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/src/App/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/src/App/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/src/App/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/src/main.tsx",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/pages/Profile.tsx",
+   "owner": null,
+   "props": {
+    "basename": "Profile.tsx",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/pages",
+    "dir_name": "pages",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/pages/Profile.tsx",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "capitalize",
+     "fetchPosts",
+     "save",
+     "useState",
+     "web/react.js",
+     "web/react.jsx",
+     "web/react.ts",
+     "web/react.tsx",
+     "web/react/index.js",
+     "web/react/index.jsx",
+     "web/react/index.ts",
+     "web/react/index.tsx",
+     "web/src/api.js",
+     "web/src/api.jsx",
+     "web/src/api.ts",
+     "web/src/api.tsx",
+     "web/src/api/index.js",
+     "web/src/api/index.jsx",
+     "web/src/api/index.ts",
+     "web/src/api/index.tsx",
+     "web/src/api/users.js",
+     "web/src/api/users.jsx",
+     "web/src/api/users.ts",
+     "web/src/api/users.tsx",
+     "web/src/api/users/index.js",
+     "web/src/api/users/index.jsx",
+     "web/src/api/users/index.ts",
+     "web/src/api/users/index.tsx",
+     "web/src/lib/text.js",
+     "web/src/lib/text.jsx",
+     "web/src/lib/text.ts",
+     "web/src/lib/text.tsx",
+     "web/src/lib/text/index.js",
+     "web/src/lib/text/index.jsx",
+     "web/src/lib/text/index.ts",
+     "web/src/lib/text/index.tsx",
+     "web/src/types.js",
+     "web/src/types.jsx",
+     "web/src/types.ts",
+     "web/src/types.tsx",
+     "web/src/types/index.js",
+     "web/src/types/index.jsx",
+     "web/src/types/index.ts",
+     "web/src/types/index.tsx"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "CALLS\u001fFunction\u001fProfile\u001fweb/src/pages/Profile.tsx\u001fFunction\u001fcapitalize\u001f\u001f=\u001fweb/src/lib/text.js\u001c\u001eweb/src/lib/text.jsx\u001c\u001eweb/src/lib/text.ts\u001c\u001eweb/src/lib/text.tsx\u001c\u001eweb/src/lib/text/\u001c\u001eweb/src/lib/text/index.js\u001c\u001eweb/src/lib/text/index.jsx\u001c\u001eweb/src/lib/text/index.ts\u001c\u001eweb/src/lib/text/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001fProfile\u001fweb/src/pages/Profile.tsx\u001fFunction\u001fuseState\u001f\u001f=\u001fweb/react.js\u001c\u001eweb/react.jsx\u001c\u001eweb/react.ts\u001c\u001eweb/react.tsx\u001c\u001eweb/react/\u001c\u001eweb/react/index.js\u001c\u001eweb/react/index.jsx\u001c\u001eweb/react/index.ts\u001c\u001eweb/react/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001floadPosts\u001fweb/src/pages/Profile.tsx\u001fFunction\u001ffetchPosts\u001f\u001f=\u001fweb/src/api.js\u001c\u001eweb/src/api.jsx\u001c\u001eweb/src/api.ts\u001c\u001eweb/src/api.tsx\u001c\u001eweb/src/api/\u001c\u001eweb/src/api/index.js\u001c\u001eweb/src/api/index.jsx\u001c\u001eweb/src/api/index.ts\u001c\u001eweb/src/api/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001fpersistProfile\u001fweb/src/pages/Profile.tsx\u001fFunction\u001fsave\u001f\u001f=\u001fweb/src/api/users.js\u001c\u001eweb/src/api/users.jsx\u001c\u001eweb/src/api/users.ts\u001c\u001eweb/src/api/users.tsx\u001c\u001eweb/src/api/users/\u001c\u001eweb/src/api/users/index.js\u001c\u001eweb/src/api/users/index.jsx\u001c\u001eweb/src/api/users/index.ts\u001c\u001eweb/src/api/users/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/react.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/react.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/react.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/react.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/react/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/react/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/react/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/react/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api/users.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api/users.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api/users.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api/users.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api/users/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api/users/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api/users/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/api/users/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/lib/text.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/lib/text.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/lib/text.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/lib/text.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/lib/text/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/lib/text/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/lib/text/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/lib/text/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/types.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/types.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/types.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/types.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/types/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/types/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/types/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/types/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/src/pages/Profile.tsx",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/pages/Settings.tsx",
+   "owner": null,
+   "props": {
+    "basename": "Settings.tsx",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/pages",
+    "dir_name": "pages",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/pages/Settings.tsx",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "fetchUser",
+     "rename",
+     "save",
+     "useState",
+     "web/react.js",
+     "web/react.jsx",
+     "web/react.ts",
+     "web/react.tsx",
+     "web/react/index.js",
+     "web/react/index.jsx",
+     "web/react/index.ts",
+     "web/react/index.tsx",
+     "web/src/api.js",
+     "web/src/api.jsx",
+     "web/src/api.ts",
+     "web/src/api.tsx",
+     "web/src/api/index.js",
+     "web/src/api/index.jsx",
+     "web/src/api/index.ts",
+     "web/src/api/index.tsx",
+     "web/src/lib/helpers.js",
+     "web/src/lib/helpers.js/index.js",
+     "web/src/lib/helpers.js/index.jsx",
+     "web/src/lib/helpers.js/index.ts",
+     "web/src/lib/helpers.js/index.tsx",
+     "web/src/lib/helpers.ts",
+     "web/src/lib/helpers.tsx",
+     "web/src/lib/logger.js",
+     "web/src/lib/logger.jsx",
+     "web/src/lib/logger.ts",
+     "web/src/lib/logger.tsx",
+     "web/src/lib/logger/index.js",
+     "web/src/lib/logger/index.jsx",
+     "web/src/lib/logger/index.ts",
+     "web/src/lib/logger/index.tsx",
+     "web/src/services/UserRepo.js",
+     "web/src/services/UserRepo.jsx",
+     "web/src/services/UserRepo.ts",
+     "web/src/services/UserRepo.tsx",
+     "web/src/services/UserRepo/index.js",
+     "web/src/services/UserRepo/index.jsx",
+     "web/src/services/UserRepo/index.ts",
+     "web/src/services/UserRepo/index.tsx",
+     "web/src/services/UserService.js",
+     "web/src/services/UserService.jsx",
+     "web/src/services/UserService.ts",
+     "web/src/services/UserService.tsx",
+     "web/src/services/UserService/index.js",
+     "web/src/services/UserService/index.jsx",
+     "web/src/services/UserService/index.ts",
+     "web/src/services/UserService/index.tsx"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "CALLS\u001fFunction\u001fSettings\u001fweb/src/pages/Settings.tsx\u001fFunction\u001fuseState\u001f\u001f=\u001fweb/react.js\u001c\u001eweb/react.jsx\u001c\u001eweb/react.ts\u001c\u001eweb/react.tsx\u001c\u001eweb/react/\u001c\u001eweb/react/index.js\u001c\u001eweb/react/index.jsx\u001c\u001eweb/react/index.ts\u001c\u001eweb/react/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001fkeepDraft\u001fweb/src/pages/Settings.tsx\u001fFunction\u001fsave\u001f\u001f=\u001fweb/src/lib/helpers.js\u001c\u001eweb/src/lib/helpers.js/index.js\u001c\u001eweb/src/lib/helpers.js/index.jsx\u001c\u001eweb/src/lib/helpers.js/index.ts\u001c\u001eweb/src/lib/helpers.js/index.tsx\u001c\u001eweb/src/lib/helpers.ts\u001c\u001eweb/src/lib/helpers.tsx\u001c\u001eweb/src/lib/helpers/\u001c\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001floadSettings\u001fweb/src/pages/Settings.tsx\u001fFunction\u001ffetchUser\u001f\u001f=\u001fweb/src/api.js\u001c\u001eweb/src/api.jsx\u001c\u001eweb/src/api.ts\u001c\u001eweb/src/api.tsx\u001c\u001eweb/src/api/\u001c\u001eweb/src/api/index.js\u001c\u001eweb/src/api/index.jsx\u001c\u001eweb/src/api/index.ts\u001c\u001eweb/src/api/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001frenameUser\u001fweb/src/pages/Settings.tsx\u001fFunction\u001frename\u001f\u001f=\u001fweb/src/services/UserService.js\u001cUserService\u001eweb/src/services/UserService.jsx\u001cUserService\u001eweb/src/services/UserService.ts\u001cUserService\u001eweb/src/services/UserService.tsx\u001cUserService\u001eweb/src/services/UserService/\u001eweb/src/services/UserService/index.js\u001cUserService\u001eweb/src/services/UserService/index.jsx\u001cUserService\u001eweb/src/services/UserService/index.ts\u001cUserService\u001eweb/src/services/UserService/index.tsx\u001cUserService\u001fpin\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/react.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/react.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/react.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/react.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/react/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/react/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/react/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/react/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/api.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/api.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/api.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/api.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/api/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/api/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/api/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/api/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/helpers.js/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/helpers.js/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/helpers.js/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/helpers.js/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/helpers.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/helpers.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/logger.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/logger.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/logger.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/logger.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/logger/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/logger/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/logger/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/lib/logger/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserRepo.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserRepo.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserRepo.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserRepo.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserRepo/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserRepo/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserRepo/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserRepo/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserService.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserService.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserService.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserService/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserService/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserService/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserService/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/src/pages/Settings.tsx",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/services/UserRepo.ts",
+   "owner": null,
+   "props": {
+    "basename": "UserRepo.ts",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/services",
+    "dir_name": "services",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/services/UserRepo.ts",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "web/src/types.js",
+     "web/src/types.jsx",
+     "web/src/types.ts",
+     "web/src/types.tsx",
+     "web/src/types/index.js",
+     "web/src/types/index.jsx",
+     "web/src/types/index.ts",
+     "web/src/types/index.tsx"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "IMPORTS\u001fModule\u001fweb/src/services/UserRepo.ts\u001f\u001fModule\u001fweb/src/types.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserRepo.ts\u001f\u001fModule\u001fweb/src/types.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserRepo.ts\u001f\u001fModule\u001fweb/src/types.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserRepo.ts\u001f\u001fModule\u001fweb/src/types.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserRepo.ts\u001f\u001fModule\u001fweb/src/types/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserRepo.ts\u001f\u001fModule\u001fweb/src/types/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserRepo.ts\u001f\u001fModule\u001fweb/src/types/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserRepo.ts\u001f\u001fModule\u001fweb/src/types/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/src/services/UserRepo.ts",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/services/UserService.ts",
+   "owner": null,
+   "props": {
+    "basename": "UserService.ts",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src/services",
+    "dir_name": "services",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/services/UserService.ts",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "all",
+     "find",
+     "info",
+     "save",
+     "web/src/lib/logger.js",
+     "web/src/lib/logger.jsx",
+     "web/src/lib/logger.ts",
+     "web/src/lib/logger.tsx",
+     "web/src/lib/logger/index.js",
+     "web/src/lib/logger/index.jsx",
+     "web/src/lib/logger/index.ts",
+     "web/src/lib/logger/index.tsx",
+     "web/src/services/UserRepo.js",
+     "web/src/services/UserRepo.jsx",
+     "web/src/services/UserRepo.ts",
+     "web/src/services/UserRepo.tsx",
+     "web/src/services/UserRepo/index.js",
+     "web/src/services/UserRepo/index.jsx",
+     "web/src/services/UserRepo/index.ts",
+     "web/src/services/UserRepo/index.tsx",
+     "web/src/types.js",
+     "web/src/types.jsx",
+     "web/src/types.ts",
+     "web/src/types.tsx",
+     "web/src/types/index.js",
+     "web/src/types/index.jsx",
+     "web/src/types/index.ts",
+     "web/src/types/index.tsx"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "CALLS\u001fFunction\u001fcount\u001fweb/src/services/UserService.ts\u001fFunction\u001fall\u001fUserService\u001f=UserService\u001fweb/src/services/UserRepo.js\u001cUserRepo\u001eweb/src/services/UserRepo.jsx\u001cUserRepo\u001eweb/src/services/UserRepo.ts\u001cUserRepo\u001eweb/src/services/UserRepo.tsx\u001cUserRepo\u001eweb/src/services/UserRepo/\u001eweb/src/services/UserRepo/index.js\u001cUserRepo\u001eweb/src/services/UserRepo/index.jsx\u001cUserRepo\u001eweb/src/services/UserRepo/index.ts\u001cUserRepo\u001eweb/src/services/UserRepo/index.tsx\u001cUserRepo\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001flabel\u001fweb/src/services/UserService.ts\u001fFunction\u001ffind\u001fUserService\u001f=UserService\u001fweb/src/services/UserRepo.js\u001cUserRepo\u001eweb/src/services/UserRepo.jsx\u001cUserRepo\u001eweb/src/services/UserRepo.ts\u001cUserRepo\u001eweb/src/services/UserRepo.tsx\u001cUserRepo\u001eweb/src/services/UserRepo/\u001eweb/src/services/UserRepo/index.js\u001cUserRepo\u001eweb/src/services/UserRepo/index.jsx\u001cUserRepo\u001eweb/src/services/UserRepo/index.ts\u001cUserRepo\u001eweb/src/services/UserRepo/index.tsx\u001cUserRepo\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001frename\u001fweb/src/services/UserService.ts\u001fFunction\u001ffind\u001fUserService\u001f=UserService\u001fweb/src/services/UserRepo.js\u001cUserRepo\u001eweb/src/services/UserRepo.jsx\u001cUserRepo\u001eweb/src/services/UserRepo.ts\u001cUserRepo\u001eweb/src/services/UserRepo.tsx\u001cUserRepo\u001eweb/src/services/UserRepo/\u001eweb/src/services/UserRepo/index.js\u001cUserRepo\u001eweb/src/services/UserRepo/index.jsx\u001cUserRepo\u001eweb/src/services/UserRepo/index.ts\u001cUserRepo\u001eweb/src/services/UserRepo/index.tsx\u001cUserRepo\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001frename\u001fweb/src/services/UserService.ts\u001fFunction\u001finfo\u001fUserService\u001f=UserService\u001fweb/src/lib/logger.js\u001cLogger\u001eweb/src/lib/logger.jsx\u001cLogger\u001eweb/src/lib/logger.ts\u001cLogger\u001eweb/src/lib/logger.tsx\u001cLogger\u001eweb/src/lib/logger/\u001eweb/src/lib/logger/index.js\u001cLogger\u001eweb/src/lib/logger/index.jsx\u001cLogger\u001eweb/src/lib/logger/index.ts\u001cLogger\u001eweb/src/lib/logger/index.tsx\u001cLogger\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fFunction\u001frename\u001fweb/src/services/UserService.ts\u001fFunction\u001fsave\u001fUserService\u001f=UserService\u001fweb/src/services/UserRepo.js\u001cUserRepo\u001eweb/src/services/UserRepo.jsx\u001cUserRepo\u001eweb/src/services/UserRepo.ts\u001cUserRepo\u001eweb/src/services/UserRepo.tsx\u001cUserRepo\u001eweb/src/services/UserRepo/\u001eweb/src/services/UserRepo/index.js\u001cUserRepo\u001eweb/src/services/UserRepo/index.jsx\u001cUserRepo\u001eweb/src/services/UserRepo/index.ts\u001cUserRepo\u001eweb/src/services/UserRepo/index.tsx\u001cUserRepo\u001fpin\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/lib/logger.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/lib/logger.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/lib/logger.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/lib/logger.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/lib/logger/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/lib/logger/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/lib/logger/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/lib/logger/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/services/UserRepo.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/services/UserRepo.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/services/UserRepo.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/services/UserRepo.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/services/UserRepo/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/services/UserRepo/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/services/UserRepo/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/services/UserRepo/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/types.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/types.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/types.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/types.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/types/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/types/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/types/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/types/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/src/services/UserService.ts",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/src/types.ts",
+   "owner": null,
+   "props": {
+    "basename": "types.ts",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web/src",
+    "dir_name": "src",
+    "heir_open": [],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/src/types.ts",
+    "name_ref_sources": [],
+    "name_ref_targets": [],
+    "name_ref_visible": [],
+    "name_refs": [],
+    "shared_claims": [],
+    "source_file": "web/src/types.ts",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Module"
+   ],
+   "name": "web/vite.config.ts",
+   "owner": null,
+   "props": {
+    "basename": "vite.config.ts",
+    "created_at": "2024-01-02T10:00:00+00:00",
+    "dir": "web",
+    "dir_name": "web",
+    "heir_open": [
+     "default"
+    ],
+    "last_modified_at": "2024-01-02T10:00:00+00:00",
+    "name": "web/vite.config.ts",
+    "name_ref_sources": [],
+    "name_ref_targets": [
+     "defineConfig",
+     "fileURLToPath",
+     "web/node:url.js",
+     "web/node:url.jsx",
+     "web/node:url.ts",
+     "web/node:url.tsx",
+     "web/node:url/index.js",
+     "web/node:url/index.jsx",
+     "web/node:url/index.ts",
+     "web/node:url/index.tsx",
+     "web/vite.js",
+     "web/vite.jsx",
+     "web/vite.ts",
+     "web/vite.tsx",
+     "web/vite/index.js",
+     "web/vite/index.jsx",
+     "web/vite/index.ts",
+     "web/vite/index.tsx"
+    ],
+    "name_ref_visible": [],
+    "name_refs": [
+     "CALLS\u001fModule\u001fweb/vite.config.ts\u001f\u001fFunction\u001fdefineConfig\u001f\u001f\u001fweb/vite.js\u001c\u001eweb/vite.jsx\u001c\u001eweb/vite.ts\u001c\u001eweb/vite.tsx\u001c\u001eweb/vite/\u001c\u001eweb/vite/index.js\u001c\u001eweb/vite/index.jsx\u001c\u001eweb/vite/index.ts\u001c\u001eweb/vite/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "CALLS\u001fModule\u001fweb/vite.config.ts\u001f\u001fFunction\u001ffileURLToPath\u001f\u001f\u001fweb/node:url.js\u001c\u001eweb/node:url.jsx\u001c\u001eweb/node:url.ts\u001c\u001eweb/node:url.tsx\u001c\u001eweb/node:url/\u001c\u001eweb/node:url/index.js\u001c\u001eweb/node:url/index.jsx\u001c\u001eweb/node:url/index.ts\u001c\u001eweb/node:url/index.tsx\u001c\u001fpin\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/node:url.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/node:url.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/node:url.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/node:url.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/node:url/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/node:url/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/node:url/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/node:url/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/vite.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/vite.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/vite.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/vite.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/vite/index.js\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/vite/index.jsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/vite/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
+     "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/vite/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
+    ],
+    "shared_claims": [],
+    "source_file": "web/vite.config.ts",
+    "type": "module"
+   }
+  },
+  {
+   "file": null,
+   "labels": [
+    "Repository"
+   ],
+   "name": "demo",
+   "owner": null,
+   "props": {
+    "history_format": 2,
+    "index_format": 22,
+    "name": "demo",
+    "resolver_config": "{\"csharp\": {\"fingerprint\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"inputs\": []}, \"go\": {\"fingerprint\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"inputs\": []}, \"python\": {\"fingerprint\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"inputs\": []}, \"rust\": {\"fingerprint\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"inputs\": []}, \"ts\": {\"fingerprint\": \"fdfa6e745d11ac50bce2e55c75bfcb1722c1b909ca69c71fd1b15e89c2b8545c\", \"inputs\": [\"web/tsconfig.app.json\", \"web/tsconfig.json\", \"web/tsconfig.node.json\"]}}",
+    "scan_docs_path": "",
+    "scan_mentions": false,
+    "schema_hash": "absent",
+    "schema_keys": [],
+    "schema_labels": [],
+    "schema_relationship_types": []
+   }
+  }
+ ],
+ "relationship_counts": {
+  "CALLS": 26,
+  "CONTAINS": 41,
+  "DEPENDS_ON": 1,
+  "IMPORTS": 25,
+  "MODIFIES": 23,
+  "RUNS": 1
+ },
+ "relationships": [
+  {
+   "from": [
+    [
+     "Class"
+    ],
+    "Logger",
+    "web/src/lib/logger.ts",
+    ""
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/logger.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "info",
+    "web/src/lib/logger.ts",
+    "Logger"
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Class"
+    ],
+    "Service",
+    "app/service.py",
+    ""
+   ],
+   "props": {
+    "origins": [
+     "app/service.py"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "handle",
+    "app/service.py",
+    "Service"
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Class"
+    ],
+    "UserRepo",
+    "web/src/services/UserRepo.ts",
+    ""
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserRepo.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "all",
+    "web/src/services/UserRepo.ts",
+    "UserRepo"
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Class"
+    ],
+    "UserRepo",
+    "web/src/services/UserRepo.ts",
+    ""
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserRepo.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "find",
+    "web/src/services/UserRepo.ts",
+    "UserRepo"
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Class"
+    ],
+    "UserRepo",
+    "web/src/services/UserRepo.ts",
+    ""
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserRepo.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "save",
+    "web/src/services/UserRepo.ts",
+    "UserRepo"
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Class"
+    ],
+    "UserService",
+    "web/src/services/UserService.ts",
+    ""
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "constructor",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Class"
+    ],
+    "UserService",
+    "web/src/services/UserService.ts",
+    ""
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "count",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Class"
+    ],
+    "UserService",
+    "web/src/services/UserService.ts",
+    ""
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "describe",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Class"
+    ],
+    "UserService",
+    "web/src/services/UserService.ts",
+    ""
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "label",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Class"
+    ],
+    "UserService",
+    "web/src/services/UserService.ts",
+    ""
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "rename",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "b54d7b3ba2895fd650e8a57d285f75010cdab4d1",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "app/store.py",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "app/__init__.py",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "app/service.py",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "app/store.py",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/public/analytics.js",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/public/legacy.js",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/App.tsx",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/api/http.ts",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/api/index.ts",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/api/posts.ts",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/api/users.ts",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/lib/helpers.js",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/lib/logger.ts",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/lib/session.ts",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/lib/storage.ts",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/lib/text.ts",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/main.tsx",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Profile.tsx",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Settings.tsx",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/services/UserRepo.ts",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/services/UserService.ts",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/types.ts",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Commit"
+    ],
+    "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    null,
+    null
+   ],
+   "props": {},
+   "to": [
+    [
+     "Module"
+    ],
+    "web/vite.config.ts",
+    null,
+    null
+   ],
+   "type": "MODIFIES"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "App",
+    "web/src/App.tsx",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/App.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "Profile",
+    "web/src/pages/Profile.tsx",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "App",
+    "web/src/App.tsx",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/App.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "loadSession",
+    "web/src/lib/session.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "Profile",
+    "web/src/pages/Profile.tsx",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/pages/Profile.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "capitalize",
+    "web/src/lib/text.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "count",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "props": {
+    "caller_class": "UserService",
+    "confidence": "resolved",
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "all",
+    "web/src/services/UserRepo.ts",
+    "UserRepo"
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "fetchPosts",
+    "web/src/api/posts.ts",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/api/posts.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "get",
+    "web/src/api/http.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "fetchUser",
+    "web/src/api/users.ts",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/api/users.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "get",
+    "web/src/api/http.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "get",
+    "web/src/api/http.ts",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/api/http.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "check",
+    "web/src/api/http.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "handle",
+    "app/service.py",
+    "Service"
+   ],
+   "props": {
+    "caller_class": "Service",
+    "confidence": "resolved",
+    "origins": [
+     "app/service.py"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "save",
+    "app/store.py",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "initLegacy",
+    "web/public/legacy.js",
+    ""
+   ],
+   "props": {
+    "confidence": "name",
+    "origins": [
+     "web/public/legacy.js"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "trackEvent",
+    "web/public/analytics.js",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "initLegacy",
+    "web/public/legacy.js",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/public/legacy.js"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "formatDate",
+    "web/public/legacy.js",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "keepDraft",
+    "web/src/pages/Settings.tsx",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/pages/Settings.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "save",
+    "web/src/lib/helpers.js",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "label",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "props": {
+    "caller_class": "UserService",
+    "confidence": "resolved",
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "describe",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "label",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "props": {
+    "caller_class": "UserService",
+    "confidence": "resolved",
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "find",
+    "web/src/services/UserRepo.ts",
+    "UserRepo"
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "loadPosts",
+    "web/src/pages/Profile.tsx",
+    ""
+   ],
+   "props": {
+    "confidence": "package",
+    "origins": [
+     "web/src/pages/Profile.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "fetchPosts",
+    "web/src/api/posts.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "loadSession",
+    "web/src/lib/session.ts",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/lib/session.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "getItem",
+    "web/src/lib/storage.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "loadSession",
+    "web/src/lib/session.ts",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/lib/session.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "parseSession",
+    "web/src/lib/session.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "loadSettings",
+    "web/src/pages/Settings.tsx",
+    ""
+   ],
+   "props": {
+    "confidence": "package",
+    "origins": [
+     "web/src/pages/Settings.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "fetchUser",
+    "web/src/api/users.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "mount",
+    "web/src/main.tsx",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/main.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "App",
+    "web/src/App.tsx",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "persistProfile",
+    "web/src/pages/Profile.tsx",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/pages/Profile.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "save",
+    "web/src/api/users.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "put",
+    "web/src/api/http.ts",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/api/http.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "check",
+    "web/src/api/http.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "rename",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "props": {
+    "caller_class": "UserService",
+    "confidence": "resolved",
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "find",
+    "web/src/services/UserRepo.ts",
+    "UserRepo"
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "rename",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "props": {
+    "caller_class": "UserService",
+    "confidence": "resolved",
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "info",
+    "web/src/lib/logger.ts",
+    "Logger"
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "rename",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "props": {
+    "caller_class": "UserService",
+    "confidence": "resolved",
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "save",
+    "web/src/services/UserRepo.ts",
+    "UserRepo"
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "renameUser",
+    "web/src/pages/Settings.tsx",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/pages/Settings.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "rename",
+    "web/src/services/UserService.ts",
+    "UserService"
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "save",
+    "web/src/api/users.ts",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/api/users.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "put",
+    "web/src/api/http.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Function"
+    ],
+    "save",
+    "web/src/lib/helpers.js",
+    ""
+   ],
+   "props": {
+    "confidence": "resolved",
+    "origins": [
+     "web/src/lib/helpers.js"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "setItem",
+    "web/src/lib/storage.ts",
+    ""
+   ],
+   "type": "CALLS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "app/service.py",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "app/service.py"
+    ]
+   },
+   "to": [
+    [
+     "Class"
+    ],
+    "Service",
+    "app/service.py",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "app/service.py",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "app/service.py"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "app/store.py",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "app/store.py",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "app/store.py"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "save",
+    "app/store.py",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/public/analytics.js",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/public/analytics.js"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "trackEvent",
+    "web/public/analytics.js",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/public/legacy.js",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/public/legacy.js"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "formatDate",
+    "web/public/legacy.js",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/public/legacy.js",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/public/legacy.js"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "initLegacy",
+    "web/public/legacy.js",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/App.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/App.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "App",
+    "web/src/App.tsx",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/App.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/App.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/lib/session.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/App.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/App.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Profile.tsx",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/api/http.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/api/http.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "check",
+    "web/src/api/http.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/api/http.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/api/http.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "get",
+    "web/src/api/http.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/api/http.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/api/http.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "put",
+    "web/src/api/http.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/api/index.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/api/index.ts"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/api/posts.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/api/index.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/api/index.ts"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/api/users.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/api/posts.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/api/posts.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "fetchPosts",
+    "web/src/api/posts.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/api/posts.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/api/posts.ts"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/api/http.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/api/users.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/api/users.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "fetchUser",
+    "web/src/api/users.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/api/users.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/api/users.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "save",
+    "web/src/api/users.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/api/users.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/api/users.ts"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/api/http.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/api/users.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/api/users.ts"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/types.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/lib/helpers.js",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/helpers.js"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "formatName",
+    "web/src/lib/helpers.js",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/lib/helpers.js",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/helpers.js"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "save",
+    "web/src/lib/helpers.js",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/lib/helpers.js",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/helpers.js"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/lib/storage.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/lib/logger.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/logger.ts"
+    ]
+   },
+   "to": [
+    [
+     "Class"
+    ],
+    "Logger",
+    "web/src/lib/logger.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/lib/session.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/session.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "loadSession",
+    "web/src/lib/session.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/lib/session.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/session.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "parseSession",
+    "web/src/lib/session.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/lib/session.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/session.ts"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/lib/storage.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/lib/session.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/session.ts"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/types.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/lib/storage.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/storage.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "getItem",
+    "web/src/lib/storage.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/lib/storage.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/storage.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "setItem",
+    "web/src/lib/storage.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/lib/text.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/text.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "capitalize",
+    "web/src/lib/text.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/lib/text.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/lib/text.ts"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "formatDate",
+    "web/src/lib/text.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/main.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/main.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "mount",
+    "web/src/main.tsx",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/main.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/main.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/App.tsx",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Profile.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Profile.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "Profile",
+    "web/src/pages/Profile.tsx",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Profile.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Profile.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "loadPosts",
+    "web/src/pages/Profile.tsx",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Profile.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Profile.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "persistProfile",
+    "web/src/pages/Profile.tsx",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Profile.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Profile.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/api/index.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Profile.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Profile.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/api/users.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Profile.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Profile.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/lib/text.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Profile.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Profile.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/types.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Settings.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Settings.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "Settings",
+    "web/src/pages/Settings.tsx",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Settings.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Settings.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "keepDraft",
+    "web/src/pages/Settings.tsx",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Settings.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Settings.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "loadSettings",
+    "web/src/pages/Settings.tsx",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Settings.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Settings.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Function"
+    ],
+    "renameUser",
+    "web/src/pages/Settings.tsx",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Settings.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Settings.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/api/index.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Settings.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Settings.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/lib/helpers.js",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Settings.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Settings.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/lib/logger.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Settings.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Settings.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/services/UserRepo.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/pages/Settings.tsx",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/pages/Settings.tsx"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/services/UserService.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/services/UserRepo.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserRepo.ts"
+    ]
+   },
+   "to": [
+    [
+     "Class"
+    ],
+    "UserRepo",
+    "web/src/services/UserRepo.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/services/UserRepo.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserRepo.ts"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/types.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/services/UserService.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Class"
+    ],
+    "UserService",
+    "web/src/services/UserService.ts",
+    ""
+   ],
+   "type": "CONTAINS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/services/UserService.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/lib/logger.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/services/UserService.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/services/UserRepo.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Module"
+    ],
+    "web/src/services/UserService.ts",
+    null,
+    null
+   ],
+   "props": {
+    "origins": [
+     "web/src/services/UserService.ts"
+    ]
+   },
+   "to": [
+    [
+     "Module"
+    ],
+    "web/src/types.ts",
+    null,
+    null
+   ],
+   "type": "IMPORTS"
+  },
+  {
+   "from": [
+    [
+     "Service"
+    ],
+    "api",
+    "docker-compose.yml",
+    ""
+   ],
+   "props": {
+    "origins": [
+     "docker-compose.yml"
+    ]
+   },
+   "to": [
+    [
+     "Service"
+    ],
+    "db",
+    "docker-compose.yml",
+    ""
+   ],
+   "type": "DEPENDS_ON"
+  },
+  {
+   "from": [
+    [
+     "Service"
+    ],
+    "db",
+    "docker-compose.yml",
+    ""
+   ],
+   "props": {
+    "origins": [
+     "docker-compose.yml"
+    ]
+   },
+   "to": [
+    [
+     "Container"
+    ],
+    "postgres",
+    null,
+    null
+   ],
+   "type": "RUNS"
+  }
+ ]
+}
