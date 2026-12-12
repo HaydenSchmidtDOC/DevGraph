@@ -34,6 +34,12 @@ CREATE TABLE IF NOT EXISTS repos (
     project_tools_sha256 TEXT,
     last_indexed_shallow TEXT
 );
+CREATE TABLE IF NOT EXISTS script_trust (
+    repo_id TEXT NOT NULL,
+    path TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    PRIMARY KEY (repo_id, path)
+);
 """
 
 # Added after the initial release; each ALTER is skipped once its column exists.
@@ -230,6 +236,7 @@ class RepoRegistry:
     def remove_repo(self, repo_id: str) -> None:
         with self._lock:
             cur = self._conn.execute("DELETE FROM repos WHERE repo_id = ?", (repo_id,))
+            self._conn.execute("DELETE FROM script_trust WHERE repo_id = ?", (repo_id,))
             self._conn.commit()
         if cur.rowcount == 0:
             raise ValueError(f"no such repo_id: {repo_id}")
@@ -305,6 +312,28 @@ class RepoRegistry:
         if cur.rowcount == 0:
             raise ValueError(f"no such repo_id: {repo_id}")
         self._touch_change_marker()
+
+    def set_script_sha256(self, repo_id: str, path: str, sha256: str | None) -> None:
+        """Record (or clear, with None) the approved sha256 of one repository script (repo-relative path)."""
+        with self._lock:
+            if self._conn.execute("SELECT 1 FROM repos WHERE repo_id = ?", (repo_id,)).fetchone() is None:
+                raise ValueError(f"no such repo_id: {repo_id}")
+            if sha256 is None:
+                self._conn.execute("DELETE FROM script_trust WHERE repo_id = ? AND path = ?", (repo_id, path))
+            else:
+                self._conn.execute(
+                    "INSERT INTO script_trust (repo_id, path, sha256) VALUES (?, ?, ?) "
+                    "ON CONFLICT (repo_id, path) DO UPDATE SET sha256 = excluded.sha256",
+                    (repo_id, path, sha256),
+                )
+            self._conn.commit()
+        self._touch_change_marker()
+
+    def script_trust(self, repo_id: str) -> dict[str, str]:
+        """Approved script sha256 by repo-relative path."""
+        with self._lock:
+            rows = self._conn.execute("SELECT path, sha256 FROM script_trust WHERE repo_id = ?", (repo_id,)).fetchall()
+        return dict(rows)
 
     def set_last_indexed_commit(self, repo_id: str, sha: str | None, shallow: str | None = None) -> None:
         """Record the most recently walked commit SHA for incremental git history indexing,

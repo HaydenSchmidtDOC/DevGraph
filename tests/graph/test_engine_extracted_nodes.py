@@ -201,7 +201,8 @@ def test_clear_properties_removes_undeclared_and_keeps_declared_reserved_and_ins
     assert removed == ["old_field", "severity"]
     assert "only_on_filesystem" not in removed
     assert keys_of(engine, REPO, "Runbook", "rb/a.md") == [
-        "claims", "extractor", "insight_pagerank", "name", "owner", "path", "repo_id", "source", "sources",
+        "claims", "extractor", "insight_pagerank", "name", "owner", "path", "repo_id", "schema_version", "source",
+        "sources",
     ]
     assert "old_field" in keys_of(engine, REPO, "Guide", "g.md")
     assert "old_field" in keys_of(engine, REPO, "Runbook", "fs.md")
@@ -231,7 +232,7 @@ def test_clear_properties_with_empty_keep_leaves_node_identity_intact(engine):
         "path": "rb/a.md", "extractor": "docs", "owner": "ops",
     }}])
     assert engine.clear_extracted_properties(REPO, "docs", "Runbook", []) == ["owner"]
-    assert keys_of(engine, REPO, "Runbook", "rb/a.md") == ["extractor", "name", "path", "repo_id"]
+    assert keys_of(engine, REPO, "Runbook", "rb/a.md") == ["extractor", "name", "path", "repo_id", "schema_version"]
 
 
 class _NoDriver:

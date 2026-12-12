@@ -690,6 +690,9 @@ def sync_git_history(
         _log_blame_failures(repo_id, blame_failures)
         _stamp_history_format(engine, repo_id)
         registry.set_last_indexed_commit(repo_id, head_sha, shallow)
+        from devgraph.indexer.dispatch import sync_git_provider
+
+        sync_git_provider(engine, repo_id, Path(repo_record.path))  # the schema's git relationships follow history
         return {"mode": mode, "commits_indexed": commits_indexed, "commits_deleted": commits_deleted}
     finally:
         repo.close()

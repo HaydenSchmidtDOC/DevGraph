@@ -312,6 +312,26 @@ What it doesn't do yet:
 - Only front matter is read: not the title, headings or body text.
 - On Windows and FAT/exFAT drives, a permission change, or a same-size edit whose modified time is put back, with no save event, can leave the old front matter in use until that file is saved again or the repository is rescanned. So can the clock stepping backwards.
 
+### Git, ast and custom providers
+
+Relationships between the filesystem `File` type (see the worktree example above) can also come from history and code:
+
+```yaml
+relationships:
+  - {type: CO_CHANGED, provider: git, from: File, to: File, git: {kind: co_change, min_count: 3}}
+  - {type: CHANGED_BY, provider: git, from: File, to: Commit, git: {kind: modified_by}}
+  - {type: IMPORTS_FILE, provider: ast, from: File, to: File, ast: {edge: imports}}   # or calls, extends
+```
+
+- **git**: `co_change` links two files changed together in at least `min_count` commits (`count` on the edge, one edge per pair; commits touching more than 100 files are left out). `modified_by` links a file to each `Commit` that changed it. Read from the newest 2,000 commits, rebuilt on every full scan and after every git-history sync.
+- **ast**: lifts the built-in `IMPORTS` (between Modules), `CALLS` (between Functions) or `EXTENDS` (between Classes) edges onto the files that hold them (`count` on the edge), rebuilt after every batch.
+- **custom**: a node type or relationship can name a repository script, `source: {provider: custom, script: tools/settings.py, paths: ["config/*.ini"], reads: true, params: {...}}` (for a relationship, the same keys go under `custom:` next to `name`). For each file matching `paths`, the script's `def derive(ctx)` gets the file's repo-relative path (`ctx["file"]`), the repository's file list (`tree`), `params`, the file's text in `content` only with `reads: true`, and returns plain data: a list of nodes holding the declared key and metadata (custom node types: any declared key, so `key: [key]` with `metadata: [{name: key}, {name: value}]`), or `{"from": <key>, "to": <key>}` rows (relationships; `from_label` picks among several `from` labels; a built-in end is named by its `name`).
+- **Built-in extensions**: a node type with a built-in label, `metadata` and no `key` (`- {label: Function, metadata: [{name: owner_team}], source: {provider: custom, script: tools/owners.py, paths: ["app/*.py"]}}`) adds fields to DevGraph's own nodes: the script gets that label's nodes in the file (`ctx["nodes"]`) and returns `{"name": ..., "owner_team": ...}` rows. Identity, constraints and keys stay DevGraph's. A field dropped from the schema is removed from the nodes when the schema is applied.
+- **Scripts run only when trusted, only in the sandbox.** `devgraph config scripts trust [<repo>]` approves each script the schema and tools files name, pinned to its bytes (a changed script stops running until trusted again), so registering a cloned repository never runs its code. A script passes a static check first (only `os.path`, `re`, `json` and `pathlib` may be imported; no `exec`/`eval`/`compile`/`open`, no names or attributes starting with `_`, no `while True`) and then runs in the `devgraph-sandbox` Podman container (built on first use from `python:3.13-slim`; no network, read-only, no capabilities, no mounts, an unprivileged user, memory and process caps), with a 5-second timeout and a 1,000-row cap per file. It never touches the filesystem: DevGraph reads the file and passes its text. Without Podman, scripts don't run: nothing falls back to the host. A file whose script fails (untrusted, rejected, no sandbox, timeout, memory, row cap, invalid output) keeps the graph it last produced, the failure is recorded for `devgraph doctor`, and the other files are indexed as usual. This is defence in depth for repositories you registered yourself, not a security boundary for hostile code on a shared machine.
+- **`extends: none`** turns DevGraph's built-in extractors off for the repository: only the schema's own node types are written, and applying such a schema deletes the built-in nodes (the `Repository` node stays).
+- **Global schema**: node types and relationships in `global-schema.json` (next to the registry database) apply to every repository, between the built-ins and the repository's file. A project entry with the same label or type replaces the global one; the same field declared with two different types is an error, and the schema is not applied. A repository with `extends: none` ignores the global schema. Global entries can't name scripts. Editing the store counts as a schema change in every repository.
+- Every node, built-in or declared, carries `schema_version` and `extractor` (`builtin:python`, `builtin:containers`, ..., or the provider: `filesystem`, `docs`, `git`, `ast`, `custom`). They are hidden from `describe_node` and the dashboard inspector, and are readable through Cypher tools.
+
 ## Project tools (preview)
 
 A repository may declare read-only Cypher tools in an optional `devgraph.tools.yaml` at its root:
