@@ -26,7 +26,7 @@ from devgraph.indexer.dispatch import (
     remove_paths,
     sync_resolver_config,
 )
-from devgraph.indexer.gitignore import GITIGNORE
+from devgraph.indexer.gitignore import IGNORE_FILES
 from devgraph.indexer.walk import is_build_manifest
 from devgraph.indexer.walk import RepoRootUnavailable
 
@@ -147,7 +147,7 @@ class RepoSync:
                 docs_path=repo.docs_path, mentions_enabled=repo.mentions_enabled,
             )
             if any(
-                Path(p).name == GITIGNORE or is_build_manifest(Path(p).name) for p in changed_paths | deleted_paths
+                Path(p).name in IGNORE_FILES or is_build_manifest(Path(p).name) for p in changed_paths | deleted_paths
             ):
                 # A .gitignore edit changes which files are indexed anywhere
                 # below it, and a build manifest added or removed whether the
