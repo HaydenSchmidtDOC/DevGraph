@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import sqlite3
+from dataclasses import dataclass
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -70,3 +71,70 @@ def script_trust_state(repo_root: Path | str, rel_path: str, data: bytes) -> str
     if row is None or not row[0]:
         return "untrusted"
     return "trusted" if row[0] == script_sha256(data) else "changed"
+
+
+@dataclass(frozen=True)
+class ScriptStatus:
+    """One script the schema or tools file names, as `config scripts`, `validate` and `doctor` show it."""
+
+    path: str
+    used_by: tuple[str, ...]
+    state: str  # "trusted", "untrusted", "changed", "rejected", "missing" or "error"
+    sha256: str | None = None
+    detail: str = ""
+    source: str | None = None
+
+
+def declared_scripts(repo_root: Path | str) -> dict[str, list[str]]:
+    """Repo-relative script path -> what names it (`node type X`, `relationship Y`, `tool z`).
+
+    An invalid schema or tools file names nothing here (validate reports it)."""
+    from devgraph.config.project_schema import ProjectSchemaError, resolve_effective_schema
+    from devgraph.config.project_switch import project_config_enabled
+    from devgraph.config.project_tools import ProjectToolsError, load_project_tools
+    from devgraph.indexer.providers.custom import custom_jobs
+
+    root = Path(repo_root)
+    found: dict[str, list[str]] = {}
+    try:
+        for job in custom_jobs(resolve_effective_schema(root)):
+            what = "relationship" if job.kind == "relationships" else "node type"
+            found.setdefault(job.script, []).append(f"{what} {job.target}")
+    except ProjectSchemaError:
+        pass
+    try:
+        tools = load_project_tools(root) if project_config_enabled(root) else None
+    except ProjectToolsError:
+        tools = None
+    for tool in tools.tools if tools else ():
+        if tool.script:
+            found.setdefault(tool.script, []).append(f"tool {tool.name}")
+    return found
+
+
+def script_statuses(repo_root: Path | str) -> list[ScriptStatus]:
+    """Each declared script read, scanned and trust-checked, by path."""
+    from devgraph.paths import is_within, read_bounded
+    from devgraph.sandbox.scan import scan_script
+
+    root = Path(repo_root)
+    statuses: list[ScriptStatus] = []
+    for rel_path, used_by in sorted(declared_scripts(root).items()):
+        users = tuple(dict.fromkeys(used_by))
+        path = root / rel_path
+        try:
+            if not is_within(path.resolve(), root.resolve()) or not path.is_file():
+                statuses.append(ScriptStatus(rel_path, users, "missing", detail="missing or outside the repository"))
+                continue
+            data = read_bounded(path)
+            source = data.decode("utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            statuses.append(ScriptStatus(rel_path, users, "error", detail=f"cannot be read: {exc}"))
+            continue
+        digest = script_sha256(data)
+        problems = scan_script(source)
+        if problems:
+            statuses.append(ScriptStatus(rel_path, users, "rejected", digest, "; ".join(problems), source))
+            continue
+        statuses.append(ScriptStatus(rel_path, users, script_trust_state(root, rel_path, data), digest, source=source))
+    return statuses

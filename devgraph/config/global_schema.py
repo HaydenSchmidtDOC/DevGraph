@@ -158,3 +158,76 @@ def save_global_schema(node_types: list[dict], relationships: list[dict], path: 
         except OSError:
             pass
         raise
+
+
+GLOBAL_SCHEMA_NOTE = (
+    "A global schema change is a schema change in every repository that doesn't set `extends: none`: "
+    "the agent rescans each after its quiet period (or run `devgraph rescan <repo_id> --now`)."
+)
+
+
+def _sections(path: Path) -> dict[str, list[dict]]:
+    data = global_schema_bytes(path)
+    if data is None:
+        return {"node_types": [], "relationships": []}
+    load_global_schema(path)  # an invalid store is never edited over
+    document = json.loads(data.decode("utf-8"))
+    return {"node_types": list(document.get("node_types") or []), "relationships": list(document.get("relationships") or [])}
+
+
+def _section_of(entry: dict) -> tuple[str, str]:
+    if not isinstance(entry, dict) or ("label" in entry) == ("type" in entry):
+        raise ProjectSchemaError("a schema entry needs exactly one of `label` (a node type) or `type` (a relationship)")
+    return ("node_types", "label") if "label" in entry else ("relationships", "type")
+
+
+def _find(sections: dict[str, list[dict]], name: str, section: str | None) -> tuple[str, int]:
+    found = [
+        (s, i) for s, ident in (("node_types", "label"), ("relationships", "type")) if section in (None, s)
+        for i, e in enumerate(sections[s]) if isinstance(e, dict) and e.get(ident) == name
+    ]
+    if not found:
+        raise ProjectSchemaError(f"no global node type or relationship named {name!r}")
+    if len(found) > 1:
+        raise ProjectSchemaError(f"{name!r} is both a node type and a relationship; say which with --node-type or --relationship")
+    return found[0]
+
+
+def global_schema_entry(name: str, section: str | None = None, path: Path | None = None) -> tuple[str, dict]:
+    """(section, entry) of one global node type (`label`) or relationship (`type`)."""
+    sections = _sections(path or global_schema_path())
+    found, index = _find(sections, name, section)
+    return found, sections[found][index]
+
+
+def add_global_entry(entry: dict, path: Path | None = None) -> str:
+    """Append one entry to the store, validated; returns its section. A taken name is refused."""
+    path = path or global_schema_path()
+    section, ident = _section_of(entry)
+    sections = _sections(path)
+    if any(isinstance(e, dict) and e.get(ident) == entry[ident] for e in sections[section]):
+        raise ProjectSchemaError(f"the global schema already declares {entry[ident]!r}; edit it instead")
+    sections[section].append(entry)
+    save_global_schema(sections["node_types"], sections["relationships"], path)
+    return section
+
+
+def replace_global_entry(name: str, entry: dict, section: str | None = None, path: Path | None = None) -> str:
+    path = path or global_schema_path()
+    new_section, _ = _section_of(entry)
+    sections = _sections(path)
+    found, index = _find(sections, name, section)
+    if new_section != found:
+        raise ProjectSchemaError(f"{name!r} is a {'node type' if found == 'node_types' else 'relationship'}; the new entry must be one too")
+    sections[found][index] = entry
+    save_global_schema(sections["node_types"], sections["relationships"], path)
+    return found
+
+
+def delete_global_entry(name: str, section: str | None = None, path: Path | None = None) -> str:
+    path = path or global_schema_path()
+    sections = _sections(path)
+    found, index = _find(sections, name, section)
+    del sections[found][index]
+    save_global_schema(sections["node_types"], sections["relationships"], path)
+    return found

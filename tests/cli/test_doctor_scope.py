@@ -274,3 +274,27 @@ def test_a_podman_failure_that_does_not_name_the_machine_gets_no_machine_claim(t
     lines = _podman_lines(out)
     assert "The Podman machine is stopped" not in lines
     assert "If the Podman machine is stopped" in lines and "podman machine start" in lines
+
+
+def test_doctor_reports_shadowing(tmp_path, monkeypatch):
+    """A project tool named like a locked built-in, and one overriding a global
+    tool, are both reported per repository (§8 channel 2)."""
+    import json
+
+    from devgraph.config import global_tools
+
+    store = tmp_path / "global-store" / global_tools.GLOBAL_TOOLS_FILENAME
+    monkeypatch.setattr(global_tools, "_default_path", lambda: store)
+    tool = {"description": "Count nodes.", "cypher": "MATCH (n {repo_id: $repo_id}) RETURN count(n) AS n"}
+    global_tools.save_global_tools([{"name": "count_nodes", **tool}])
+    root = tmp_path / "repo"
+    (root / ".git").mkdir(parents=True)
+    (root / "devgraph.tools.yaml").write_text(json.dumps(
+        {"version": 1, "tools": [{"name": "count_nodes", **tool}, {"name": "describe_node", **tool}]}
+    ))
+    registry = RepoRegistry(tmp_path / "registry.sqlite3")
+    registry.add_repo(root, repo_id="demo")
+    registry.close()
+    out, _result = _doctor_args(tmp_path, _ReachableEngine, None, [])
+    assert "[!] demo: devgraph.tools.yaml: tool 'describe_node' shadows a locked tool; the fixed implementation is used" in out
+    assert "[!] demo: tool 'count_nodes' overrides the global tool of the same name" in out
