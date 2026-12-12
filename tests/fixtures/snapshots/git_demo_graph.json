@@ -19,10 +19,12 @@
    "props": {
     "decorators": [],
     "end_line": 6,
+    "extractor": "builtin:python",
     "file": "app/service.py",
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "Service",
     "owner": "",
+    "schema_version": 1,
     "start_line": 4,
     "type": "class"
    }
@@ -37,10 +39,12 @@
    "props": {
     "decorators": [],
     "end_line": 6,
+    "extractor": "builtin:python",
     "file": "app/service.py",
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "handle",
     "owner": "Service",
+    "schema_version": 1,
     "start_line": 5,
     "type": "function"
    }
@@ -55,10 +59,12 @@
    "props": {
     "decorators": [],
     "end_line": 2,
+    "extractor": "builtin:python",
     "file": "app/store.py",
     "last_modified_at": "2024-02-03T11:30:00+00:00",
     "name": "save",
     "owner": "",
+    "schema_version": 1,
     "start_line": 1,
     "type": "function"
    }
@@ -72,9 +78,11 @@
    "owner": "",
    "props": {
     "build_context": "app",
+    "extractor": "builtin:containers",
     "file": "docker-compose.yml",
     "name": "api",
     "owner": "",
+    "schema_version": 1,
     "source": "docker-compose.yml"
    }
   },
@@ -86,9 +94,11 @@
    "name": "db",
    "owner": "",
    "props": {
+    "extractor": "builtin:containers",
     "file": "docker-compose.yml",
     "name": "db",
     "owner": "",
+    "schema_version": 1,
     "source": "docker-compose.yml"
    }
   },
@@ -101,9 +111,11 @@
    "owner": "",
    "props": {
     "end_line": 4,
+    "extractor": "builtin:jsts",
     "file": "web/public/analytics.js",
     "name": "trackEvent",
     "owner": "",
+    "schema_version": 1,
     "start_line": 2,
     "type": "function"
    }
@@ -117,9 +129,11 @@
    "owner": "",
    "props": {
     "end_line": 4,
+    "extractor": "builtin:jsts",
     "file": "web/public/legacy.js",
     "name": "formatDate",
     "owner": "",
+    "schema_version": 1,
     "start_line": 2,
     "type": "function"
    }
@@ -133,9 +147,11 @@
    "owner": "",
    "props": {
     "end_line": 10,
+    "extractor": "builtin:jsts",
     "file": "web/public/legacy.js",
     "name": "initLegacy",
     "owner": "",
+    "schema_version": 1,
     "start_line": 6,
     "type": "function"
    }
@@ -149,9 +165,11 @@
    "owner": "",
    "props": {
     "end_line": 7,
+    "extractor": "builtin:jsts",
     "file": "web/src/App.tsx",
     "name": "App",
     "owner": "",
+    "schema_version": 1,
     "start_line": 4,
     "type": "function"
    }
@@ -165,9 +183,11 @@
    "owner": "",
    "props": {
     "end_line": 14,
+    "extractor": "builtin:jsts",
     "file": "web/src/api/http.ts",
     "name": "check",
     "owner": "",
+    "schema_version": 1,
     "start_line": 11,
     "type": "function"
    }
@@ -181,9 +201,11 @@
    "owner": "",
    "props": {
     "end_line": 4,
+    "extractor": "builtin:jsts",
     "file": "web/src/api/http.ts",
     "name": "get",
     "owner": "",
+    "schema_version": 1,
     "start_line": 1,
     "type": "function"
    }
@@ -197,9 +219,11 @@
    "owner": "",
    "props": {
     "end_line": 9,
+    "extractor": "builtin:jsts",
     "file": "web/src/api/http.ts",
     "name": "put",
     "owner": "",
+    "schema_version": 1,
     "start_line": 6,
     "type": "function"
    }
@@ -213,9 +237,11 @@
    "owner": "",
    "props": {
     "end_line": 5,
+    "extractor": "builtin:jsts",
     "file": "web/src/api/posts.ts",
     "name": "fetchPosts",
     "owner": "",
+    "schema_version": 1,
     "start_line": 3,
     "type": "function"
    }
@@ -229,9 +255,11 @@
    "owner": "",
    "props": {
     "end_line": 10,
+    "extractor": "builtin:jsts",
     "file": "web/src/api/users.ts",
     "name": "fetchUser",
     "owner": "",
+    "schema_version": 1,
     "start_line": 8,
     "type": "function"
    }
@@ -245,9 +273,11 @@
    "owner": "",
    "props": {
     "end_line": 6,
+    "extractor": "builtin:jsts",
     "file": "web/src/api/users.ts",
     "name": "save",
     "owner": "",
+    "schema_version": 1,
     "start_line": 4,
     "type": "function"
    }
@@ -261,9 +291,11 @@
    "owner": "",
    "props": {
     "end_line": 10,
+    "extractor": "builtin:jsts",
     "file": "web/src/lib/helpers.js",
     "name": "formatName",
     "owner": "",
+    "schema_version": 1,
     "start_line": 8,
     "type": "function"
    }
@@ -277,9 +309,11 @@
    "owner": "",
    "props": {
     "end_line": 6,
+    "extractor": "builtin:jsts",
     "file": "web/src/lib/helpers.js",
     "name": "save",
     "owner": "",
+    "schema_version": 1,
     "start_line": 4,
     "type": "function"
    }
@@ -293,9 +327,11 @@
    "owner": "",
    "props": {
     "end_line": 5,
+    "extractor": "builtin:jsts",
     "file": "web/src/lib/logger.ts",
     "name": "Logger",
     "owner": "",
+    "schema_version": 1,
     "start_line": 1,
     "type": "class"
    }
@@ -309,9 +345,11 @@
    "owner": "Logger",
    "props": {
     "end_line": 4,
+    "extractor": "builtin:jsts",
     "file": "web/src/lib/logger.ts",
     "name": "info",
     "owner": "Logger",
+    "schema_version": 1,
     "start_line": 2,
     "type": "function"
    }
@@ -325,9 +363,11 @@
    "owner": "",
    "props": {
     "end_line": 7,
+    "extractor": "builtin:jsts",
     "file": "web/src/lib/session.ts",
     "name": "loadSession",
     "owner": "",
+    "schema_version": 1,
     "start_line": 4,
     "type": "function"
    }
@@ -341,9 +381,11 @@
    "owner": "",
    "props": {
     "end_line": 11,
+    "extractor": "builtin:jsts",
     "file": "web/src/lib/session.ts",
     "name": "parseSession",
     "owner": "",
+    "schema_version": 1,
     "start_line": 9,
     "type": "function"
    }
@@ -357,9 +399,11 @@
    "owner": "",
    "props": {
     "end_line": 3,
+    "extractor": "builtin:jsts",
     "file": "web/src/lib/storage.ts",
     "name": "getItem",
     "owner": "",
+    "schema_version": 1,
     "start_line": 1,
     "type": "function"
    }
@@ -373,9 +417,11 @@
    "owner": "",
    "props": {
     "end_line": 7,
+    "extractor": "builtin:jsts",
     "file": "web/src/lib/storage.ts",
     "name": "setItem",
     "owner": "",
+    "schema_version": 1,
     "start_line": 5,
     "type": "function"
    }
@@ -389,9 +435,11 @@
    "owner": "",
    "props": {
     "end_line": 3,
+    "extractor": "builtin:jsts",
     "file": "web/src/lib/text.ts",
     "name": "capitalize",
     "owner": "",
+    "schema_version": 1,
     "start_line": 1,
     "type": "function"
    }
@@ -405,9 +453,11 @@
    "owner": "",
    "props": {
     "end_line": 7,
+    "extractor": "builtin:jsts",
     "file": "web/src/lib/text.ts",
     "name": "formatDate",
     "owner": "",
+    "schema_version": 1,
     "start_line": 5,
     "type": "function"
    }
@@ -421,9 +471,11 @@
    "owner": "",
    "props": {
     "end_line": 6,
+    "extractor": "builtin:jsts",
     "file": "web/src/main.tsx",
     "name": "mount",
     "owner": "",
+    "schema_version": 1,
     "start_line": 4,
     "type": "function"
    }
@@ -437,9 +489,11 @@
    "owner": "",
    "props": {
     "end_line": 19,
+    "extractor": "builtin:jsts",
     "file": "web/src/pages/Profile.tsx",
     "name": "Profile",
     "owner": "",
+    "schema_version": 1,
     "start_line": 15,
     "type": "function"
    }
@@ -453,9 +507,11 @@
    "owner": "",
    "props": {
     "end_line": 13,
+    "extractor": "builtin:jsts",
     "file": "web/src/pages/Profile.tsx",
     "name": "loadPosts",
     "owner": "",
+    "schema_version": 1,
     "start_line": 11,
     "type": "function"
    }
@@ -469,9 +525,11 @@
    "owner": "",
    "props": {
     "end_line": 9,
+    "extractor": "builtin:jsts",
     "file": "web/src/pages/Profile.tsx",
     "name": "persistProfile",
     "owner": "",
+    "schema_version": 1,
     "start_line": 7,
     "type": "function"
    }
@@ -485,9 +543,11 @@
    "owner": "",
    "props": {
     "end_line": 24,
+    "extractor": "builtin:jsts",
     "file": "web/src/pages/Settings.tsx",
     "name": "Settings",
     "owner": "",
+    "schema_version": 1,
     "start_line": 21,
     "type": "function"
    }
@@ -501,9 +561,11 @@
    "owner": "",
    "props": {
     "end_line": 14,
+    "extractor": "builtin:jsts",
     "file": "web/src/pages/Settings.tsx",
     "name": "keepDraft",
     "owner": "",
+    "schema_version": 1,
     "start_line": 12,
     "type": "function"
    }
@@ -517,9 +579,11 @@
    "owner": "",
    "props": {
     "end_line": 10,
+    "extractor": "builtin:jsts",
     "file": "web/src/pages/Settings.tsx",
     "name": "loadSettings",
     "owner": "",
+    "schema_version": 1,
     "start_line": 8,
     "type": "function"
    }
@@ -533,9 +597,11 @@
    "owner": "",
    "props": {
     "end_line": 19,
+    "extractor": "builtin:jsts",
     "file": "web/src/pages/Settings.tsx",
     "name": "renameUser",
     "owner": "",
+    "schema_version": 1,
     "start_line": 16,
     "type": "function"
    }
@@ -549,9 +615,11 @@
    "owner": "",
    "props": {
     "end_line": 18,
+    "extractor": "builtin:jsts",
     "file": "web/src/services/UserRepo.ts",
     "name": "UserRepo",
     "owner": "",
+    "schema_version": 1,
     "start_line": 3,
     "type": "class"
    }
@@ -565,9 +633,11 @@
    "owner": "UserRepo",
    "props": {
     "end_line": 17,
+    "extractor": "builtin:jsts",
     "file": "web/src/services/UserRepo.ts",
     "name": "all",
     "owner": "UserRepo",
+    "schema_version": 1,
     "start_line": 15,
     "type": "function"
    }
@@ -581,9 +651,11 @@
    "owner": "UserRepo",
    "props": {
     "end_line": 8,
+    "extractor": "builtin:jsts",
     "file": "web/src/services/UserRepo.ts",
     "name": "find",
     "owner": "UserRepo",
+    "schema_version": 1,
     "start_line": 6,
     "type": "function"
    }
@@ -597,9 +669,11 @@
    "owner": "UserRepo",
    "props": {
     "end_line": 13,
+    "extractor": "builtin:jsts",
     "file": "web/src/services/UserRepo.ts",
     "name": "save",
     "owner": "UserRepo",
+    "schema_version": 1,
     "start_line": 10,
     "type": "function"
    }
@@ -613,9 +687,11 @@
    "owner": "",
    "props": {
     "end_line": 25,
+    "extractor": "builtin:jsts",
     "file": "web/src/services/UserService.ts",
     "name": "UserService",
     "owner": "",
+    "schema_version": 1,
     "start_line": 5,
     "type": "class"
    }
@@ -629,9 +705,11 @@
    "owner": "UserService",
    "props": {
     "end_line": 6,
+    "extractor": "builtin:jsts",
     "file": "web/src/services/UserService.ts",
     "name": "constructor",
     "owner": "UserService",
+    "schema_version": 1,
     "start_line": 6,
     "type": "function"
    }
@@ -645,9 +723,11 @@
    "owner": "UserService",
    "props": {
     "end_line": 16,
+    "extractor": "builtin:jsts",
     "file": "web/src/services/UserService.ts",
     "name": "count",
     "owner": "UserService",
+    "schema_version": 1,
     "start_line": 14,
     "type": "function"
    }
@@ -661,9 +741,11 @@
    "owner": "UserService",
    "props": {
     "end_line": 24,
+    "extractor": "builtin:jsts",
     "file": "web/src/services/UserService.ts",
     "name": "describe",
     "owner": "UserService",
+    "schema_version": 1,
     "start_line": 22,
     "type": "function"
    }
@@ -677,9 +759,11 @@
    "owner": "UserService",
    "props": {
     "end_line": 20,
+    "extractor": "builtin:jsts",
     "file": "web/src/services/UserService.ts",
     "name": "label",
     "owner": "UserService",
+    "schema_version": 1,
     "start_line": 18,
     "type": "function"
    }
@@ -693,9 +777,11 @@
    "owner": "UserService",
    "props": {
     "end_line": 12,
+    "extractor": "builtin:jsts",
     "file": "web/src/services/UserService.ts",
     "name": "rename",
     "owner": "UserService",
+    "schema_version": 1,
     "start_line": 8,
     "type": "function"
    }
@@ -710,8 +796,10 @@
    "props": {
     "author": "Ana Example",
     "authored_date": "2024-03-04T12:45:00+00:00",
+    "extractor": "builtin:git_history",
     "message": "Drop the readme line",
-    "name": "add1eaf2f62f955cf933e8047bac2518b2ae0c1f"
+    "name": "add1eaf2f62f955cf933e8047bac2518b2ae0c1f",
+    "schema_version": 1
    }
   },
   {
@@ -724,8 +812,10 @@
    "props": {
     "author": "Ben Example",
     "authored_date": "2024-02-03T11:30:00+00:00",
+    "extractor": "builtin:git_history",
     "message": "Store returns a copy",
-    "name": "b54d7b3ba2895fd650e8a57d285f75010cdab4d1"
+    "name": "b54d7b3ba2895fd650e8a57d285f75010cdab4d1",
+    "schema_version": 1
    }
   },
   {
@@ -738,8 +828,10 @@
    "props": {
     "author": "Ana Example",
     "authored_date": "2024-01-02T10:00:00+00:00",
+    "extractor": "builtin:git_history",
     "message": "Initial import",
-    "name": "d38e089bbaeddd3c18940b053c78fced62fc0b76"
+    "name": "d38e089bbaeddd3c18940b053c78fced62fc0b76",
+    "schema_version": 1
    }
   },
   {
@@ -751,8 +843,10 @@
    "owner": null,
    "props": {
     "claims": "{\"docker-compose.yml\": {\"image\": \"postgres:16\", \"source\": \"docker-compose.yml\"}}",
+    "extractor": "builtin:containers",
     "image": "postgres:16",
     "name": "postgres",
+    "schema_version": 1,
     "source": "docker-compose.yml",
     "sources": [
      "docker-compose.yml"
@@ -771,6 +865,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "app",
     "dir_name": "app",
+    "extractor": "builtin:python",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "app/__init__.py",
@@ -778,6 +873,7 @@
     "name_ref_targets": [],
     "name_ref_visible": [],
     "name_refs": [],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "app/__init__.py",
     "type": "module"
@@ -795,6 +891,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "app",
     "dir_name": "app",
+    "extractor": "builtin:python",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "app/service.py",
@@ -822,6 +919,7 @@
      "IMPORTS\u001fModule\u001fapp/service.py\u001f\u001fModule\u001fapp/store/save.py\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fapp/service.py\u001f\u001fModule\u001fapp/store/save/__init__.py\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "app/service.py",
     "type": "module"
@@ -839,6 +937,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "app",
     "dir_name": "app",
+    "extractor": "builtin:python",
     "heir_open": [],
     "last_modified_at": "2024-02-03T11:30:00+00:00",
     "name": "app/store.py",
@@ -846,6 +945,7 @@
     "name_ref_targets": [],
     "name_ref_visible": [],
     "name_refs": [],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "app/store.py",
     "type": "module"
@@ -863,6 +963,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/public",
     "dir_name": "public",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/public/analytics.js",
@@ -870,6 +971,7 @@
     "name_ref_targets": [],
     "name_ref_visible": [],
     "name_refs": [],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/public/analytics.js",
     "type": "module"
@@ -887,6 +989,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/public",
     "dir_name": "public",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/public/legacy.js",
@@ -898,6 +1001,7 @@
     "name_refs": [
      "CALLS\u001fFunction\u001finitLegacy\u001fweb/public/legacy.js\u001fFunction\u001ftrackEvent\u001f\u001f=\u001f\u001fname\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/public/legacy.js",
     "type": "module"
@@ -915,6 +1019,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src",
     "dir_name": "src",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/App.tsx",
@@ -960,6 +1065,7 @@
      "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/pages/Profile/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fweb/src/App.tsx\u001f\u001fModule\u001fweb/src/pages/Profile/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/App.tsx",
     "type": "module"
@@ -977,6 +1083,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/api",
     "dir_name": "api",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/api/http.ts",
@@ -984,6 +1091,7 @@
     "name_ref_targets": [],
     "name_ref_visible": [],
     "name_refs": [],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/api/http.ts",
     "type": "module"
@@ -1001,6 +1109,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/api",
     "dir_name": "api",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/api/index.ts",
@@ -1042,6 +1151,7 @@
      "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/users/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fweb/src/api/index.ts\u001f\u001fModule\u001fweb/src/api/users/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/api/index.ts",
     "type": "module"
@@ -1059,6 +1169,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/api",
     "dir_name": "api",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/api/posts.ts",
@@ -1084,6 +1195,7 @@
      "IMPORTS\u001fModule\u001fweb/src/api/posts.ts\u001f\u001fModule\u001fweb/src/api/http.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fweb/src/api/posts.ts\u001f\u001fModule\u001fweb/src/api/http.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/api/posts.ts",
     "type": "module"
@@ -1101,6 +1213,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/api",
     "dir_name": "api",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/api/users.ts",
@@ -1146,6 +1259,7 @@
      "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/types/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fweb/src/api/users.ts\u001f\u001fModule\u001fweb/src/types/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/api/users.ts",
     "type": "module"
@@ -1163,6 +1277,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/lib",
     "dir_name": "lib",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/lib/helpers.js",
@@ -1208,6 +1323,7 @@
      "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/src/lib/storage/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fweb/src/lib/helpers.js\u001f\u001fModule\u001fweb/src/lib/storage/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/lib/helpers.js",
     "type": "module"
@@ -1225,6 +1341,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/lib",
     "dir_name": "lib",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/lib/logger.ts",
@@ -1232,6 +1349,7 @@
     "name_ref_targets": [],
     "name_ref_visible": [],
     "name_refs": [],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/lib/logger.ts",
     "type": "module"
@@ -1249,6 +1367,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/lib",
     "dir_name": "lib",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/lib/session.ts",
@@ -1292,6 +1411,7 @@
      "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/types/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fweb/src/lib/session.ts\u001f\u001fModule\u001fweb/src/types/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/lib/session.ts",
     "type": "module"
@@ -1309,6 +1429,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/lib",
     "dir_name": "lib",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/lib/storage.ts",
@@ -1316,6 +1437,7 @@
     "name_ref_targets": [],
     "name_ref_visible": [],
     "name_refs": [],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/lib/storage.ts",
     "type": "module"
@@ -1333,6 +1455,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/lib",
     "dir_name": "lib",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/lib/text.ts",
@@ -1340,6 +1463,7 @@
     "name_ref_targets": [],
     "name_ref_visible": [],
     "name_refs": [],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/lib/text.ts",
     "type": "module"
@@ -1357,6 +1481,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src",
     "dir_name": "src",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/main.tsx",
@@ -1404,6 +1529,7 @@
      "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/src/App/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fweb/src/main.tsx\u001f\u001fModule\u001fweb/src/App/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/main.tsx",
     "type": "module"
@@ -1421,6 +1547,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/pages",
     "dir_name": "pages",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/pages/Profile.tsx",
@@ -1518,6 +1645,7 @@
      "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/types/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fweb/src/pages/Profile.tsx\u001f\u001fModule\u001fweb/src/types/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/pages/Profile.tsx",
     "type": "module"
@@ -1535,6 +1663,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/pages",
     "dir_name": "pages",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/pages/Settings.tsx",
@@ -1646,6 +1775,7 @@
      "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserService/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fweb/src/pages/Settings.tsx\u001f\u001fModule\u001fweb/src/services/UserService/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/pages/Settings.tsx",
     "type": "module"
@@ -1663,6 +1793,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/services",
     "dir_name": "services",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/services/UserRepo.ts",
@@ -1688,6 +1819,7 @@
      "IMPORTS\u001fModule\u001fweb/src/services/UserRepo.ts\u001f\u001fModule\u001fweb/src/types/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fweb/src/services/UserRepo.ts\u001f\u001fModule\u001fweb/src/types/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/services/UserRepo.ts",
     "type": "module"
@@ -1705,6 +1837,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src/services",
     "dir_name": "services",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/services/UserService.ts",
@@ -1771,6 +1904,7 @@
      "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/types/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fweb/src/services/UserService.ts\u001f\u001fModule\u001fweb/src/types/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/services/UserService.ts",
     "type": "module"
@@ -1788,6 +1922,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web/src",
     "dir_name": "src",
+    "extractor": "builtin:jsts",
     "heir_open": [],
     "last_modified_at": "2024-01-02T10:00:00+00:00",
     "name": "web/src/types.ts",
@@ -1795,6 +1930,7 @@
     "name_ref_targets": [],
     "name_ref_visible": [],
     "name_refs": [],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/src/types.ts",
     "type": "module"
@@ -1812,6 +1948,7 @@
     "created_at": "2024-01-02T10:00:00+00:00",
     "dir": "web",
     "dir_name": "web",
+    "extractor": "builtin:jsts",
     "heir_open": [
      "default"
     ],
@@ -1859,6 +1996,7 @@
      "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/vite/index.ts\u001f\u001f\u001f\u001f\u001f\u001f\u001b",
      "IMPORTS\u001fModule\u001fweb/vite.config.ts\u001f\u001fModule\u001fweb/vite/index.tsx\u001f\u001f\u001f\u001f\u001f\u001f\u001b"
     ],
+    "schema_version": 1,
     "shared_claims": [],
     "source_file": "web/vite.config.ts",
     "type": "module"
@@ -1872,6 +2010,7 @@
    "name": "demo",
    "owner": null,
    "props": {
+    "extractor": "builtin:registry",
     "history_format": 2,
     "index_format": 22,
     "name": "demo",
@@ -1881,7 +2020,8 @@
     "schema_hash": "absent",
     "schema_keys": [],
     "schema_labels": [],
-    "schema_relationship_types": []
+    "schema_relationship_types": [],
+    "schema_version": 1
    }
   }
  ],
