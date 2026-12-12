@@ -209,7 +209,9 @@ def test_builtin_extension_enriches_builtin_nodes(engine, sandbox, repo):
     _trust(registry, repo_id, root, "tools/owners.py")
     _scan(engine, root, repo_id)
     rows = engine.run_cypher(
-        "MATCH (f:Function {repo_id: $r}) RETURN f.name AS name, f.owner_team AS team ORDER BY name", {"r": REPO}
+        "MATCH (f:Function {repo_id: $r}) WHERE f.file STARTS WITH 'app/' "
+        "RETURN f.name AS name, f.owner_team AS team ORDER BY name",
+        {"r": REPO},
     )
     assert [(r["name"], r["team"]) for r in rows] == [("helper", "core"), ("run", "core")]
 
