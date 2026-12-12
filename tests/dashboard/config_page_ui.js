@@ -3135,6 +3135,37 @@ const ok = scopeBlock => ({ status: 200, body: { ok: true, written: true, warnin
     j(allEls.filter(e => e._html.includes("<img")).map(e => e._html)));
   els.configModalCancel.fire("click");
 
+  // 48. global schema entries, script trust and failures, and the sandbox banner (#1 closing slice)
+  const slice = () => {
+    const m = MODEL();
+    m.global.node_types.push({ label: HOSTILE, locked: false, global: true, editable: false, yaml: "label: Shelf\n", badges: [] });
+    m.global.relationship_types.push({ type: "SHELVED_IN", locked: false, global: true, editable: false, yaml: "type: SHELVED_IN\n", badges: [] });
+    m.global.schema = { file: "global-schema.json", state: "valid", error: null, badges: [] };
+    m.global.sandbox = { available: false, reason: "no Podman" };
+    m.projects[0].scripts = [{ path: "tools/a.py", used_by: ["tool scripted"], state: "untrusted", sha256: "x",
+      badges: [{ level: "warn", kind: "not-trusted", text: "Not trusted", detail: "run devgraph config scripts trust repo-a" }] }];
+    m.projects[0].script_failures = [{ file: "config/main.ini", reason: "timed out" }];
+    return m;
+  };
+  api.renderConfigPage(slice());
+  const gcard = card("__global__");
+  check("a global node type is a read-only GLOBAL row with its YAML, beside the locked chips",
+    !!rowFor(gcard, HOSTILE) && byClass(rowFor(gcard, HOSTILE), "cfg-global").length === 1 &&
+    find(rowFor(gcard, HOSTILE), e => e.tagName === "BUTTON").length === 0 && !!rowFor(gcard, "SHELVED_IN") &&
+    byClass(gcard, "cfg-chip").length === 3, gcard.textContent);
+  const scriptRow = rowFor(card("repo-a"), "tools/a.py");
+  check("a declared script shows its users and trust badge; a failed file its reason",
+    scriptRow && /used by tool scripted/.test(scriptRow.textContent) && /Not trusted/.test(scriptRow.textContent) &&
+    !!rowFor(card("repo-a"), "config/main.ini") && !rowFor(card("repo-b"), "tools/a.py"), scriptRow && scriptRow.textContent);
+  const banners = byClass(els.configScopes, "cfg-sandbox-banner");
+  check("the sandbox-unavailable banner shows when a repository declares scripts", banners.length === 1 && /no Podman/.test(banners[0].textContent),
+    banners.map(b => b.textContent));
+  const noScripts = slice();
+  noScripts.projects[0].scripts = [];
+  api.renderConfigPage(noScripts);
+  check("...and not when none does", byClass(els.configScopes, "cfg-sandbox-banner").length === 0, "banner shown");
+  api.renderConfigPage(MODEL());
+
   console.log(failures ? "\n" + failures + " FAILED" : "\nall passed");
   process.exit(failures ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

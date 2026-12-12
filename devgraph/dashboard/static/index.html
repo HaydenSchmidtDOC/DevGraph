@@ -427,6 +427,9 @@ table.dstable input[type="text"] { width: 100%; }
 .cfg-lock svg { width: 12px; height: 12px; }
 .cfg-badge, .cfg-global { font-family: var(--font-mono); font-size: 9.5px; text-transform: uppercase; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border); color: var(--meta); }
 .cfg-badge.info, .cfg-global { color: var(--accent); border-color: color-mix(in oklab, var(--accent), transparent 60%); }
+.cfg-yaml summary { cursor: pointer; font-size: 11px; color: var(--meta); }
+.cfg-yaml pre { font-family: var(--font-mono); font-size: 11px; white-space: pre-wrap; margin: 4px 0 0; }
+.cfg-sandbox-banner { margin-bottom: 12px; }
 .cfg-badge.warn { color: var(--warn); border-color: color-mix(in oklab, var(--warn), transparent 60%); }
 .cfg-badge.error { color: var(--danger); border-color: color-mix(in oklab, var(--danger), transparent 60%); }
 .modal-box.cfg-modal-box { width: min(720px, 92vw); display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 32px); overflow-y: auto; }
@@ -3376,6 +3379,27 @@ function configEntryRows(box, scope, section, items, nameKey) {
   });
   return box;
 }
+/* global-schema.json's node types or relationships: read-only rows with their YAML
+   (written with `devgraph config schema ... --global`; the built-ins stay locked chips) */
+function configGlobalSchemaBox(items, nameKey) {
+  const box = configEl("div", "");
+  box.appendChild(configLockedChips(items.filter(i => i.locked).map(i => i[nameKey])));
+  items.filter(i => !i.locked).forEach(item => {
+    const yaml = configEl("details", "cfg-yaml");
+    yaml.appendChild(configEl("summary", "", "YAML"));
+    yaml.appendChild(configEl("pre", "", item.yaml || ""));
+    box.appendChild(configRow(item[nameKey], "", [configEl("span", "cfg-global", "GLOBAL"), ...(item.badges || []).map(configBadgeEl), yaml], []));
+  });
+  return box;
+}
+/* the scripts a repository's files name (trust is CLI-only) and the files whose script failed at the last index */
+function configScriptsBox(block) {
+  const box = configEl("div", "");
+  (block.scripts || []).forEach(s => box.appendChild(configRow(s.path, "used by " + s.used_by.join(", "), (s.badges || []).map(configBadgeEl), [])));
+  (block.script_failures || []).forEach(f => box.appendChild(configRow(f.file, "",
+    [configBadgeEl({ level: "error", text: "Script failed", detail: f.reason })], [])));
+  return box;
+}
 function renderConfigScope(scope, block) {
   const isGlobal = scope === CONFIG_GLOBAL;
   const card = configEl("div", "card cfg-scope");
@@ -3403,8 +3427,9 @@ function renderConfigScope(scope, block) {
     : { fn: () => openConfigReset(scope, kind), where: { scope, action: "reset", section: kind } };
   const tools = block.tools;
   if (isGlobal) {
-    card.appendChild(configSection("Nodes", null, [], null, configLockedChips(block.node_types.map(t => t.label))));
-    card.appendChild(configSection("Relationships", null, [], null, configLockedChips(block.relationship_types.map(r => r.type))));
+    const gs = block.schema || { file: null, badges: [] };
+    card.appendChild(configSection("Nodes", gs.file, gs.badges || [], null, configGlobalSchemaBox(block.node_types, "label")));
+    card.appendChild(configSection("Relationships", gs.file, [], null, configGlobalSchemaBox(block.relationship_types, "type")));
     const box = configEl("div", "");
     tools.builtin.forEach(t => {
       const extras = [configEl("span", "tool-desc", t.description || "")];
@@ -3429,12 +3454,23 @@ function renderConfigScope(scope, block) {
       ? [configButton("Revoke trust", () => revokeConfigTrust(scope), { scope, action: "revoke", section: "tools" })] : [];
     card.appendChild(configSection("Tools", tools.file, tools.badges, add("tools"),
       configEntryRows(configEl("div", ""), scope, "tools", tools.entries, "name"), reset(tools, "tools"), revoke));
+    if ((block.scripts || []).length || (block.script_failures || []).length)
+      card.appendChild(configSection("Scripts", null, [], null, configScriptsBox(block)));
   }
   return card;
 }
 function renderConfigPage(model) {
   configModel = model;
+  const sandbox = model.global.sandbox;
+  const banner = [];
+  if (sandbox && !sandbox.available && model.projects.some(p => (p.scripts || []).length)) {
+    const el = configEl("div", "banner warn cfg-sandbox-banner");
+    el.appendChild(configEl("span", "", "Scripts are not run: " + (sandbox.reason || "the script sandbox is unavailable") +
+      ". Custom providers and script tools stay idle until it is available (`devgraph doctor` checks it)."));
+    banner.push(el);
+  }
   document.getElementById("configScopes").replaceChildren(
+    ...banner,
     renderConfigScope(CONFIG_GLOBAL, model.global),
     ...model.projects.map(p => renderConfigScope(p.repo_id, p)));
 }
@@ -4525,7 +4561,7 @@ function configFormContext(model, scope) {
   const kind = k => (rows.find(r => configIsMap(r.entry) && configIsMap(r.entry.source) && r.entry.source.kind === k) || {}).label || null;
   return {
     labels: (schema && schema.extends === "none" ? [] : model.global.node_types.map(n => n.label)).concat(rows.map(r => r.label)),
-    relationship_types: model.global.relationship_types.map(r => r.type),
+    relationship_types: model.global.relationship_types.filter(r => r.locked).map(r => r.type),
     filesystem: { file: kind("file"), folder: kind("folder") },
     docs: rows.filter(r => configIsMap(r.entry) && configIsMap(r.entry.source) && r.entry.source.provider === "docs").map(r => r.label),
   };
