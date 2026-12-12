@@ -20,6 +20,8 @@ PLATFORM = re.compile(r"\bsys\.platform\b|\bos\.name\b|__import__\('os'\)\.name|
 
 #: (test file, skip reason): how many tests or parameters skip for it.
 ALLOWED = {
+    # The sandbox worker's address-space cap (resource.RLIMIT_AS); the Podman container covers it elsewhere.
+    ("sandbox/test_runner.py", "the worker's RLIMIT_AS cap needs Linux (the container is Linux)"): 1,
     # Real symlinks, which need privileges on Windows.
     ("indexer/test_catch_up.py", "symlinks need privileges on Windows"): 1,
     ("indexer/test_docs_cache.py", "symlinks need privileges on Windows"): 2,

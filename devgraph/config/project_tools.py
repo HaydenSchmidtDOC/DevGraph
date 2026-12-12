@@ -1,6 +1,11 @@
 """Optional per-project MCP tool declarations: `devgraph.tools.yaml`.
 
-A repository may declare Cypher tools for its agents at its root. This module
+A repository may declare tools for its agents at its root, of three kinds:
+`cypher` (the default: a read-only query), `script` (a trusted repository
+script run in the sandbox, optionally fed by a read-only Cypher prefetch) and
+`composition` (other served tools called in turn, their results combined).
+Any tool may declare `returns`, a JSON Schema its results are checked
+against. This module
 is the file's format, loader and fail-closed validator; it serves nothing --
 the MCP tool plane that will is a later unit. Every check here is static and
 defence in depth: when tools are served they also run in a read transaction
@@ -22,6 +27,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any, Literal
 
+import jsonschema
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidationInfo, field_validator, model_validator
 
@@ -40,6 +46,12 @@ INJECTED_PARAMETER = "repo_id"
 RESERVED_PARAMETER_PREFIX = "model_"
 
 PARAMETER_TYPES: tuple[str, ...] = ("string", "integer", "float", "boolean")
+TOOL_KINDS: tuple[str, ...] = ("cypher", "script", "composition")
+#: How a composition combines its steps' results: "concat" joins their `results`
+#: lists in step order; "merge" returns one object keyed by step name.
+COMPOSITION_TRANSFORMS: tuple[str, ...] = ("concat", "merge")
+MAX_STEPS = 10
+MAX_RETURNS_BYTES = 16 * 1024
 NAME_PATTERN = re.compile(r"[a-z][a-z0-9_]{0,63}")
 MAX_DESCRIPTION_LENGTH = 1024
 DEFAULT_MAX_ROWS = 100
@@ -212,19 +224,57 @@ class ToolParameter(BaseModel):
         return self
 
 
+class CompositionStep(BaseModel):
+    """One call of a composition: a served tool and its arguments.
+
+    An argument written `$name` passes the composition's own parameter `name`;
+    anything else is a literal.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    tool: str
+    args: dict[str, ScalarDefault] = Field(default_factory=dict)
+
+    _plain_text = field_validator("name", "tool", mode="before")(_check_plain_text)
+
+    @field_validator("name", "tool")
+    @classmethod
+    def _valid_names(cls, value: str) -> str:
+        return _check_name(value, "step name or tool")
+
+    @field_validator("args")
+    @classmethod
+    def _valid_args(cls, value: dict[str, ScalarDefault]) -> dict[str, ScalarDefault]:
+        for key in value:
+            _check_name(key, "step argument")
+            if key == INJECTED_PARAMETER:
+                raise ValueError(f"step argument {INJECTED_PARAMETER!r} is supplied by DevGraph and cannot be passed")
+        return value
+
+    def references(self) -> set[str]:
+        return {v[1:] for v in self.args.values() if isinstance(v, str) and v.startswith("$")}
+
+
 class CypherTool(BaseModel):
-    """A read-only Cypher query exposed to agents as an MCP tool."""
+    """One declared tool: a read-only Cypher query (the default kind), a sandboxed script, or a composition."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str
     description: str
-    cypher: str
+    kind: Literal[TOOL_KINDS] = "cypher"
+    cypher: str | None = None
+    script: str | None = None
+    steps: tuple[CompositionStep, ...] = ()
+    transform: Literal[COMPOSITION_TRANSFORMS] = "concat"
+    returns: dict[str, Any] | None = None
     parameters: tuple[ToolParameter, ...] = ()
     max_rows: int = Field(DEFAULT_MAX_ROWS, ge=1, le=MAX_ROWS_LIMIT, strict=True)
     timeout_s: int = Field(DEFAULT_TIMEOUT_S, ge=1, le=MAX_TIMEOUT_S, strict=True)
 
-    _plain_text = field_validator("name", "description", "cypher", mode="before")(_check_plain_text)
+    _plain_text = field_validator("name", "description", "cypher", "script", mode="before")(_check_plain_text)
 
     @field_validator("name")
     @classmethod
@@ -243,13 +293,77 @@ class CypherTool(BaseModel):
 
     @field_validator("cypher")
     @classmethod
-    def _valid_cypher(cls, value: str) -> str:
-        if not value.strip():
+    def _valid_cypher(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
             raise ValueError("cypher must not be blank")
         return value
 
+    @field_validator("script")
+    @classmethod
+    def _valid_script(cls, value: str | None) -> str | None:
+        from devgraph.config.project_schema import _check_script
+
+        return None if value is None else _check_script(value)
+
+    @field_validator("returns")
+    @classmethod
+    def _valid_returns(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        if value is None:
+            return None
+        import json
+
+        try:
+            size = len(json.dumps(value))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"returns must be a JSON Schema: {exc}") from exc
+        if size > MAX_RETURNS_BYTES:
+            raise ValueError(f"returns is larger than {MAX_RETURNS_BYTES} bytes")
+        try:
+            jsonschema.Draft202012Validator.check_schema(value)
+        except jsonschema.SchemaError as exc:
+            raise ValueError(f"returns is not a valid JSON Schema: {exc.message}") from exc
+        return value
+
+    @model_validator(mode="after")
+    def _valid_kind(self) -> CypherTool:
+        present = {"cypher": self.cypher is not None, "script": self.script is not None, "steps": bool(self.steps)}
+        allowed = {"cypher": {"cypher"}, "script": {"script", "cypher"}, "composition": {"steps"}}[self.kind]
+        required = {"cypher": "cypher", "script": "script", "composition": "steps"}[self.kind]
+        if not present[required]:
+            raise ValueError(f"tool {self.name!r} is a {self.kind} tool, so it needs '{required}'")
+        extra = sorted(k for k, v in present.items() if v and k not in allowed)
+        if extra:
+            raise ValueError(f"tool {self.name!r} is a {self.kind} tool and must not declare {', '.join(extra)}")
+        declared = [p.name for p in self.parameters]
+        duplicates = sorted({n for n in declared if declared.count(n) > 1})
+        if duplicates:
+            raise ValueError(f"tool {self.name!r} declares parameter(s) more than once: {', '.join(duplicates)}")
+        if self.kind == "composition":
+            self._valid_steps(set(declared))
+        return self
+
+    def _valid_steps(self, declared: set[str]) -> None:
+        if len(self.steps) > MAX_STEPS:
+            raise ValueError(f"tool {self.name!r} has more than {MAX_STEPS} steps")
+        names = [step.name for step in self.steps]
+        if len(set(names)) != len(names):
+            raise ValueError(f"tool {self.name!r} names a step more than once")
+        used: set[str] = set()
+        for step in self.steps:
+            if step.tool == self.name:
+                raise ValueError(f"tool {self.name!r} cannot call itself")
+            used |= step.references()
+        undeclared = sorted(used - declared)
+        if undeclared:
+            raise ValueError(f"tool {self.name!r} passes undeclared parameter(s): {', '.join(undeclared)}")
+        unused = sorted(declared - used)
+        if unused:
+            raise ValueError(f"tool {self.name!r} declares unused parameter(s): {', '.join(unused)}")
+
     @model_validator(mode="after")
     def _valid_query(self) -> CypherTool:
+        if self.cypher is None:
+            return self
         if has_apoc(self.cypher):
             raise ValueError(
                 f"tool {self.name!r} must be read-only; apoc references are not allowed"
@@ -266,15 +380,12 @@ class CypherTool(BaseModel):
                 f"tool {self.name!r} must filter on $repo_id, which DevGraph supplies for the calling repository"
             )
         declared = [p.name for p in self.parameters]
-        duplicates = sorted({n for n in declared if declared.count(n) > 1})
-        if duplicates:
-            raise ValueError(f"tool {self.name!r} declares parameter(s) more than once: {', '.join(duplicates)}")
         used.discard(INJECTED_PARAMETER)
         undeclared = sorted(used - set(declared))
         if undeclared:
             raise ValueError(f"tool {self.name!r} uses undeclared parameter(s): {', '.join(undeclared)}")
         unused = sorted(set(declared) - used)
-        if unused:
+        if unused and self.kind == "cypher":  # a script tool's script reads its parameters too
             raise ValueError(f"tool {self.name!r} declares unused parameter(s): {', '.join(unused)}")
         return self
 

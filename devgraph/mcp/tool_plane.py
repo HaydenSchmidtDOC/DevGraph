@@ -1,8 +1,9 @@
 """Serving a repository's `devgraph.tools.yaml` tools, and the user's global tools, over MCP.
 
 The session's repository is resolved once at startup (see
-`resolve_session_repo`) and never changes, so a session pinned to one
-repository can't reach another's tools. Each valid tool becomes an MCP tool
+`resolve_session_repo`) or, failing that, once from the client's roots (see
+`repo_from_roots`, `ProjectToolPlane.pin`), and then never changes, so a
+session pinned to one repository can't reach another's tools. Each valid tool becomes an MCP tool
 with a typed input schema; a call injects the session's `repo_id` and runs
 read-only, bounded by the tool's timeout and row cap
 (`GraphEngine.run_read_cypher`). Global tools (`global-tools.json`) are served
@@ -23,7 +24,12 @@ from pathlib import Path
 from typing import Any
 
 from devgraph.config import project_trust
-from devgraph.config.global_tools import GLOBAL_TOOLS_FILENAME, global_tools_fingerprint, global_tools_path
+from devgraph.config.global_tools import (
+    GLOBAL_TOOLS_FILENAME,
+    global_tools_fingerprint,
+    global_tools_path,
+    refuse_scripts,
+)
 from devgraph.config.project_switch import project_config_enabled
 from devgraph.config.project_tools import (
     INJECTED_PARAMETER,
@@ -90,6 +96,24 @@ def resolve_session_repo(registry: Any, env: Mapping[str, str], cwd: Path) -> tu
         return by_id, "env"
     match = _deepest_containing(repos, cwd)
     return (match, "cwd") if match is not None else (None, "none")
+
+
+def repo_from_roots(registry: Any, uris: list[str]) -> Any | None:
+    """The one active registered repository the client's `file://` roots lie in (the deepest each), else None.
+
+    Roots inside no registered repository are ignored; roots in two or more repositories pick none.
+    """
+    repos = registry.list_repos(active_only=True)
+    found: dict[str, Any] = {}
+    for uri in uris:
+        try:
+            path = Path.from_uri(uri)
+        except ValueError:  # not an absolute file:// URI
+            continue
+        repo = _deepest_containing(repos, path)
+        if repo is not None:
+            found[repo.repo_id] = repo
+    return next(iter(found.values())) if len(found) == 1 else None
 
 
 def _inactive_match(registry: Any | None, pinned: str) -> Any | None:
@@ -180,13 +204,99 @@ def _failure(tool: CypherTool, exc: Exception, layer: str = "project", uri: str 
     return ToolError(f"{layer} tool {tool.name!r} failed")
 
 
+def _check_returns(tool: CypherTool, value: Any, layer: str) -> None:
+    """Raise a curated ToolError when `value` doesn't match the tool's `returns` schema."""
+    import jsonschema
+
+    if tool.returns is None:
+        return
+    error = jsonschema.exceptions.best_match(jsonschema.Draft202012Validator(tool.returns).iter_errors(value))
+    if error is not None:
+        where = "/".join(str(p) for p in error.absolute_path) or "the result"
+        raise ToolError(f"{layer} tool {tool.name!r} returned data that does not match its returns schema "
+                        f"at {where}: {error.message[:200]}")
+
+
+def _run_script(tool: CypherTool, engine: Any, repo_id: str, repo_root: Path | None, params: dict[str, Any],
+                layer: str) -> tuple[list[Any], bool]:
+    """A script tool's rows: the trusted script, fed the optional read-only prefetch, run in the sandbox."""
+    from devgraph.indexer.providers.custom import ScriptCache
+    from devgraph.sandbox.runner import SandboxError, default_runner, unavailable_reason
+
+    if layer != "project" or repo_root is None:
+        raise ToolError(f"{layer} tool {tool.name!r} is a script tool; scripts run only for a repository's own tools")
+    source, why_not = ScriptCache(Path(repo_root)).load(tool.script or "")
+    if why_not:
+        raise ToolError(f"{layer} tool {tool.name!r} can't run: {why_not}")
+    rows: list[Any] = []
+    truncated = False
+    if tool.cypher is not None:
+        try:
+            raw, truncated = engine.run_read_cypher(tool.cypher, params, timeout_s=tool.timeout_s, max_rows=tool.max_rows)
+        except Exception as exc:
+            raise _failure(tool, exc, layer, getattr(engine, "uri", None)) from exc
+        rows = [_sanitize_deep(row) for row in raw]
+    try:
+        runner = default_runner()
+    except SandboxError as exc:
+        raise ToolError(f"{layer} tool {tool.name!r} can't run: {exc}") from exc
+    if runner is None:
+        raise ToolError(f"{layer} tool {tool.name!r} can't run: {unavailable_reason()}")
+    script_params = {k: v for k, v in params.items() if k != INJECTED_PARAMETER}
+    try:
+        result = runner.run(source, {"params": script_params, "rows": rows},
+                            timeout_s=tool.timeout_s, max_rows=tool.max_rows)
+    except SandboxError as exc:
+        raise ToolError(f"{layer} tool {tool.name!r} failed: {exc.kind}: {str(exc)[:200]}") from exc
+    return (list(result) if isinstance(result, list) else [result]), truncated
+
+
+def _run_composition(tool: CypherTool, params: dict[str, Any], lookup: Callable[[str], Any] | None,
+                     layer: str) -> tuple[Any, bool]:
+    """Each step's served tool called in turn with its arguments; combined by `transform`."""
+    outputs: dict[str, Any] = {}
+    truncated = False
+    for step in tool.steps:
+        target = lookup(step.tool) if lookup is not None else None
+        if target is None:
+            raise ToolError(f"{layer} tool {tool.name!r}: step {step.name!r} calls {step.tool!r}, which is not served")
+        if getattr(target, "devgraph_tool_kind", None) == "composition":
+            raise ToolError(f"{layer} tool {tool.name!r}: step {step.name!r} calls the composition {step.tool!r}; "
+                            "compositions can't be nested")
+        if inspect.iscoroutinefunction(target):
+            raise ToolError(f"{layer} tool {tool.name!r}: step {step.name!r} calls {step.tool!r}, which can't be composed")
+        args = {k: params.get(v[1:]) if isinstance(v, str) and v.startswith("$") else v for k, v in step.args.items()}
+        args = {k: v for k, v in args.items() if v is not None}
+        result = target(**args)
+        structured = getattr(result, "structured_content", None)  # the served wrapper's CallToolResult
+        if structured is not None:
+            result = structured
+        outputs[step.name] = result
+        truncated = truncated or bool(isinstance(result, dict) and result.get("truncated"))
+    if tool.transform == "merge":
+        return outputs, truncated
+    joined: list[Any] = []
+    for result in outputs.values():
+        if isinstance(result, dict) and isinstance(result.get("results"), list):
+            joined.extend(result["results"])
+        elif isinstance(result, list):
+            joined.extend(result)
+        else:
+            joined.append(result)
+    return joined, truncated
+
+
 def make_tool_function(
-    tool: CypherTool, engine: Any, repo_id: str, notices: list[str] | None = None, layer: str = "project"
+    tool: CypherTool, engine: Any, repo_id: str, notices: list[str] | None = None, layer: str = "project",
+    *, repo_root: Path | None = None, lookup: Callable[[str], Any] | None = None,
 ) -> Callable[..., dict[str, Any]]:
     """A function the SDK can register: its signature is the tool's parameters.
 
     `notices` (how this tool was resolved) go in every response's envelope when non-empty;
     `layer` ("project" or "global") names where the tool came from in its errors.
+    A script tool runs the repository's trusted script (under `repo_root`) in the
+    sandbox; a composition calls the served tools `lookup(name)` returns. Results
+    are checked against the tool's `returns` schema.
     """
     notices = list(notices or [])
 
@@ -195,14 +305,28 @@ def make_tool_function(
             p.name: p.default if kwargs.get(p.name) is None else kwargs[p.name] for p in tool.parameters
         }
         params[INJECTED_PARAMETER] = repo_id  # always the session's repository
-        try:
-            rows, truncated = engine.run_read_cypher(
-                tool.cypher, params, timeout_s=tool.timeout_s, max_rows=tool.max_rows
-            )
-        except Exception as exc:  # the driver raises its own hierarchy
-            raise _failure(tool, exc, layer, getattr(engine, "uri", None)) from exc
-        results = [_sanitize_deep(row) for row in rows]
-        envelope: dict[str, Any] = {"count": len(results), "results": results, "truncated": truncated}
+        if tool.kind == "composition":
+            combined, truncated = _run_composition(tool, params, lookup, layer)
+            if tool.transform == "merge":
+                _check_returns(tool, combined, layer)
+                envelope: dict[str, Any] = {"results": combined, "truncated": truncated}
+                if notices:
+                    envelope["notices"] = list(notices)
+                return envelope
+            results = combined
+        elif tool.kind == "script":
+            results, truncated = _run_script(tool, engine, repo_id, repo_root, params, layer)
+        else:
+            try:
+                rows, truncated = engine.run_read_cypher(
+                    tool.cypher, params, timeout_s=tool.timeout_s, max_rows=tool.max_rows
+                )
+            except Exception as exc:  # the driver raises its own hierarchy
+                raise _failure(tool, exc, layer, getattr(engine, "uri", None)) from exc
+            results = [_sanitize_deep(row) for row in rows]
+        for row in results:
+            _check_returns(tool, row, layer)
+        envelope = {"count": len(results), "results": results, "truncated": truncated}
         if notices:
             envelope["notices"] = list(notices)
         return envelope
@@ -221,6 +345,7 @@ def make_tool_function(
     # Read by the server's telemetry wrapper; from this function's own resolution, never from a call.
     call.devgraph_tool_origin = layer  # type: ignore[attr-defined]
     call.devgraph_tool_id = scoped_tool_id(tool.name, layer, repo_id)  # type: ignore[attr-defined]
+    call.devgraph_tool_kind = tool.kind  # type: ignore[attr-defined]
     call.__doc__ = tool.description
     call.__signature__ = inspect.Signature(parameters, return_annotation=dict[str, Any])  # type: ignore[attr-defined]
     call.__annotations__ = {**{p.name: p.annotation for p in parameters}, "return": dict[str, Any]}
@@ -415,7 +540,7 @@ def _global_layer(repo: Any, fingerprint: bytes | str, last_good: ProjectTools |
         )
         return _Resolved()
     try:
-        declared = _parse_bytes(path, fingerprint)
+        declared = refuse_scripts(_parse_bytes(path, fingerprint), path)
     except ProjectToolsError as exc:
         reason = str(exc).splitlines()[0]
         if last_good is None:
@@ -494,7 +619,9 @@ def _register_layers(
         """Serve `tool`; on failure record a status notice and return it."""
         layer = origin.split()[0]  # "project" or "global"
         try:
-            fn = instrument(make_tool_function(tool, engine, repo.repo_id, notices, layer))
+            fn = instrument(make_tool_function(tool, engine, repo.repo_id, notices, layer,
+                                               repo_root=Path(repo.path), lookup=lambda name: _served_function(server, name)))
+            fn.devgraph_tool_kind = tool.kind  # type: ignore[attr-defined]  (seen through the instrument wrapper)
             server.add_tool(fn, name=tool.name, description=tool.description, annotations=annotations)
         except Exception as exc:
             failure = (f"{layer} tool {tool.name!r} could not be served: "
@@ -534,6 +661,13 @@ def _register_layers(
         else:
             reason = None
         register(tool, "global", [f"used global tool {name!r}: {reason}"] if reason else [])
+
+
+def _served_function(server: Any, name: str) -> Callable[..., Any] | None:
+    """The function `server` serves under `name` now (built-in, project or global), or None."""
+    manager = getattr(server, "_tool_manager", None)
+    tool = manager.get_tool(name) if manager is not None else None
+    return None if tool is None else tool.fn
 
 
 def _shadows(status: ToolPlaneStatus, name: str, layer: str) -> None:
@@ -586,11 +720,15 @@ def tools_fingerprint(repo_path: Path | str) -> bytes | str | UntrustedTools:
     return data if state == "trusted" else UntrustedTools(state, data)
 
 
+_UNREAD = object()  # a fingerprint no file has
+
+
 class ProjectToolPlane:
     """The session's served project and global tools, reloadable when either file changes.
 
-    The scope (`repo`) never changes; only the project tools file and the global
-    store are re-read, under the same rules as at startup.
+    The scope (`repo`) is set at most once: at startup, or by `pin` for a session
+    that started without one. Only the project tools file and the global store are
+    re-read, under the same rules as at startup.
     """
 
     def __init__(self, server: Any, engine: Any, repo: Any | None, status: ToolPlaneStatus, *,
@@ -606,7 +744,8 @@ class ProjectToolPlane:
         if repo is not None and status.tools_file is not None and fingerprint is not None:
             self._last_good = _parse_fingerprint(repo, fingerprint)
         if status.global_tools_file is not None and global_fingerprint is not None:
-            self._global_last_good = _parse_bytes(global_tools_path(), global_fingerprint)
+            self._global_last_good = refuse_scripts(_parse_bytes(global_tools_path(), global_fingerprint),
+                                                    global_tools_path())
 
     def _resolved(self) -> dict[str, tuple[str, CypherTool]]:
         return {name: (self.status.origins[name], self.status.definitions[name]) for name in self.status.served}
@@ -652,6 +791,16 @@ class ProjectToolPlane:
             logger.warning("reloaded the tools for repository %r with problems: %s",
                            self.repo.repo_id, self.status.notices[0])
         return self._resolved() != before
+
+    def pin(self, repo: Any, source: str = "roots") -> bool:
+        """Scope a session that has no repository to `repo` and serve its tools. False if already scoped."""
+        if self.repo is not None:
+            return False
+        self.repo = repo
+        self.status.repo_id, self.status.source = repo.repo_id, source
+        self._fingerprint = self._global_fingerprint = _UNREAD  # so the reload below reads both files
+        self.reload_if_changed()
+        return True
 
     def _adopt(self, new: ToolPlaneStatus) -> None:
         """Make `new` the session's status, in place (the status resource holds this object)."""

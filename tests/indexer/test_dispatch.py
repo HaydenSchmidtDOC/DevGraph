@@ -1719,3 +1719,56 @@ def test_an_owned_pin_relinks_only_its_owners_member():
     assert sorted((rel["to_name"], rel["to_owner"], rel["from_owner"]) for rel in engine.rels) == [
         ("load", "A", ""), ("load", "B", ""), ("save", "A", ""),
     ]
+
+
+def test_invalid_schema_keeps_last_good_graph(engine, temp_repo):
+    """F7: an invalid schema edit, picked up by a watcher batch or a full scan,
+    leaves the declared nodes, edges and applied schema of the last good one."""
+    from devgraph.graph.engine import provision_repository_schema
+
+    repo_id = f"_smoketest_dispatch_lastgood_{_TOKEN}"
+    file_label, folder_label = f"ZzLgFile{_TOKEN}", f"ZzLgFolder{_TOKEN}"
+    schema = textwrap.dedent(f"""\
+        version: 1
+        node_types:
+          - {{label: {file_label}, key: [path], metadata: [{{name: path}}], source: {{provider: filesystem, kind: file}}}}
+          - {{label: {folder_label}, key: [path], metadata: [{{name: path}}], source: {{provider: filesystem, kind: folder}}}}
+        relationships:
+          - {{type: IS_CHILD_OF, provider: filesystem, from: [{file_label}, {folder_label}], to: {folder_label}}}
+    """)
+    (temp_repo / "pkg").mkdir()
+    (temp_repo / "pkg" / "a.py").write_text("def a():\n    return 1\n")
+    (temp_repo / "devgraph.schema.yaml").write_text(schema)
+
+    def declared():
+        return sorted(
+            (r["l"], r["p"], r["to"]) for r in engine.run_cypher(
+                f"MATCH (n {{repo_id: $r}}) WHERE n:{file_label} OR n:{folder_label} "
+                "OPTIONAL MATCH (n)-[:IS_CHILD_OF]->(p) RETURN labels(n)[0] AS l, n.path AS p, p.path AS to",
+                {"r": repo_id},
+            )
+        )
+
+    engine.delete_repository(repo_id)
+    try:
+        provision_repository_schema(engine, temp_repo)
+        full_scan(engine, repo_id, temp_repo)
+        good, applied = declared(), engine.read_applied_schema(repo_id)
+        assert (file_label, "pkg/a.py", "pkg") in good
+
+        (temp_repo / "devgraph.schema.yaml").write_text("version: 1\nnode_types: [oops\n")
+        (temp_repo / "pkg" / "a.py").unlink()
+        (temp_repo / "pkg" / "b.py").write_text("def b():\n    return 2\n")
+        remove_paths(engine, repo_id, temp_repo, {temp_repo / "pkg" / "a.py"})
+        index_paths(engine, repo_id, temp_repo, {temp_repo / "pkg" / "b.py"})
+        assert declared() == good
+        full_scan(engine, repo_id, temp_repo)
+        assert declared() == good
+        assert engine.read_applied_schema(repo_id) == applied
+        modules = {m["n"] for m in engine.run_cypher("MATCH (m:Module {repo_id: $r}) RETURN m.name AS n", {"r": repo_id})}
+        assert "pkg/b.py" in modules and "pkg/a.py" not in modules     # built-in indexing carried on
+    finally:
+        engine.delete_repository(repo_id)
+        for label in (file_label, folder_label):
+            engine.run_cypher(f"DROP CONSTRAINT {label.lower()}_repo_key IF EXISTS")
+            engine.run_cypher(f"DROP INDEX {label.lower()}_repo_name IF EXISTS")

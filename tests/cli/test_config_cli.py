@@ -144,11 +144,12 @@ def test_eject_writes_the_starter(runner, settings, tmp_path):
 
 def test_eject_never_overwrites(runner, settings, tmp_path):
     existing = tmp_path / SCHEMA_FILENAME
-    existing.write_text("version: 1\n# mine\n")
+    existing.write_bytes(b"version: 1\r\n# mine\r\n")
     result = runner.invoke(app, ["config", "eject", "--repo", str(tmp_path)])
-    assert result.exit_code == 1
-    assert "already exists" in result.output and SCHEMA_FILENAME in result.output
-    assert existing.read_text() == "version: 1\n# mine\n"
+    assert result.exit_code != 0
+    out = "".join(result.output.split("\n"))
+    assert "already exists" in out and str(existing) in out    # the failure names the existing path
+    assert existing.read_bytes() == b"version: 1\r\n# mine\r\n"
 
 
 def test_eject_never_follows_a_symlink(runner, settings, tmp_path):

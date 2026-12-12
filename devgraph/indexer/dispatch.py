@@ -41,6 +41,7 @@ from devgraph.config.settings import devgraph_home
 from devgraph.config.project_schema import (
     ABSENT_SCHEMA_HASH,
     LABEL_PATTERN,
+    PROPERTY_NAME_PATTERN,
     RELATIONSHIP_TYPE_PATTERN,
     EffectiveSchema,
     ProjectSchemaError,
@@ -82,7 +83,9 @@ from devgraph.indexer.kotlin.extractor import extract_kotlin_file
 from devgraph.indexer.mentions.extractor import index_file as index_mentions_file
 from devgraph.indexer.mentions.extractor import mentions_any, upsert_document_node
 from devgraph.indexer.cpp.extractor import extract_cpp_file
-from devgraph.indexer.providers import docs, docs_cache, filesystem
+from devgraph.indexer.providers import ast as ast_provider
+from devgraph.indexer.providers import custom, docs, docs_cache, filesystem
+from devgraph.indexer.providers import git as git_provider
 from devgraph.indexer.python.extractor import extract_python_file
 from devgraph.indexer.resolver_config import LANGUAGE_SUFFIXES, ResolverConfig, fingerprints, touches_config
 from devgraph.indexer.rust.extractor import extract_rust_file
@@ -135,6 +138,64 @@ _COMPOSE_NAMES = {"docker-compose.yml", "docker-compose.yaml", "podman-compose.y
 _CONTAINERFILE_NAMES = {"containerfile", "dockerfile"}
 
 _JS_SUFFIXES = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"}
+
+
+def _effective_or_none(repo_root: Path) -> EffectiveSchema | None:
+    """The effective schema, or None when it is invalid (the providers then skip)."""
+    try:
+        return resolve_effective_schema(repo_root)
+    except ProjectSchemaError:
+        return None
+
+
+def _sync_derived(
+    engine: GraphEngine, repo_id: str, repo_root: Path, effective: EffectiveSchema | None, present: set[str],
+    *, full: bool = False,
+) -> None:
+    """The providers that read the batch's other output: custom scripts on the batch's present
+    files, then the ast relationships; on a full scan also the git relationships and a prune of
+    custom nodes whose file is gone. A provider's failure is logged and never fails the batch."""
+    if effective is None:
+        return
+    jobs = custom.custom_jobs(effective)
+    for name, run in (
+        ("custom provider", lambda: _sync_custom(engine, repo_id, repo_root, effective, present, full) if jobs else None),
+        ("ast provider", lambda: ast_provider.sync(engine, repo_id, effective) if ast_provider.ast_spec(effective) else None),
+        ("git provider", lambda: sync_git_provider(engine, repo_id, repo_root, effective) if full else None),
+    ):
+        try:
+            run()
+        except ABORTS_BATCH:
+            raise  # shutdown or an index still building: leave the work, and its stamp, for later
+        except Exception as exc:
+            _log_file_failure(f"{name} skipped", repo_id, repo_root, exc)
+
+
+def _sync_custom(
+    engine: GraphEngine, repo_id: str, repo_root: Path, effective: EffectiveSchema, present: set[str], full: bool
+) -> None:
+    tree = set(_disk_files(repo_root))
+    if full:
+        engine.run_cypher(
+            "MATCH (n {repo_id: $repo_id, extractor: $extractor}) WHERE NOT n.path IN $files DETACH DELETE n",
+            {"repo_id": repo_id, "extractor": custom.EXTRACTOR, "files": sorted(tree)},
+        )
+        present = tree
+    failures = custom.sync_files(engine, repo_id, repo_root, effective, present, tree)
+    custom.record_failures(engine, repo_id, set(tree) if full else present, failures)
+
+
+def sync_git_provider(
+    engine: GraphEngine, repo_id: str, repo_root: Path, effective: EffectiveSchema | None = None
+) -> None:
+    """Rebuild the schema's git relationships (after a history sync, and on a full scan)."""
+    if effective is None:
+        if schema_pending(engine, repo_id, repo_root):
+            return
+        effective = _effective_or_none(repo_root)
+    if effective is None or not git_provider.git_spec(effective):
+        return
+    git_provider.sync(engine, repo_id, repo_root, effective, set(_disk_files(repo_root)))
 
 
 def _provider_specs(repo_root: Path) -> tuple[bool, filesystem.FilesystemSpec | None, docs.DocsSpec | None]:
@@ -351,6 +412,14 @@ def _apply_project_schema(engine: GraphEngine, repo_id: str, repo_root: Path) ->
         if rel_type not in rel_types and rel_type not in RELATIONSHIP_TYPES and RELATIONSHIP_TYPE_PATTERN.fullmatch(rel_type or ""):
             engine.delete_relationship_type(repo_id, rel_type)
 
+    if effective.extends == "none":
+        # The built-in extractors are off: what they wrote goes (Repository stays: it is the scoping root).
+        engine.run_cypher(
+            "MATCH (n {repo_id: $repo_id}) WHERE NOT n:Repository AND labels(n)[0] IN $labels DETACH DELETE n",
+            {"repo_id": repo_id, "labels": list(NODE_LABELS)},
+        )
+    _clear_dropped_extension_fields(engine, repo_id, effective)
+
     spec = filesystem.filesystem_spec(effective)
     disk = _disk_files(repo_root)
     on_disk = set(disk)
@@ -378,6 +447,25 @@ def _apply_project_schema(engine: GraphEngine, repo_id: str, repo_root: Path) ->
     for label in sorted(deferred):
         _upsert_deferred_label(engine, repo_id, effective, label, [node for node in docs_nodes if node["label"] == label])
     return True, (docs_spec, selected, owners) if docs_spec is not None and selected is not None else None
+
+
+def _clear_dropped_extension_fields(engine: GraphEngine, repo_id: str, effective: EffectiveSchema) -> None:
+    """Remove the metadata a built-in extension declared before but no longer does, and record the current set."""
+    current = sorted(f"{e.label}.{f.name}" for e in effective.extensions for f in e.metadata)
+    rows = engine.run_cypher(
+        "MATCH (r:Repository {repo_id: $repo_id}) RETURN coalesce(r.schema_extension_fields, []) AS f",
+        {"repo_id": repo_id},
+    )
+    previous = rows[0]["f"] if rows else []
+    for entry in sorted(set(previous) - set(current)):
+        label, _, name = entry.partition(".")
+        if label in NODE_LABELS and PROPERTY_NAME_PATTERN.fullmatch(name):  # re-validated: interpolated below
+            engine.run_cypher(f"MATCH (n:`{label}` {{repo_id: $repo_id}}) REMOVE n.`{name}`", {"repo_id": repo_id})
+    if previous != current:
+        engine.run_cypher(
+            "MATCH (r:Repository {repo_id: $repo_id}) SET r.schema_extension_fields = $f",
+            {"repo_id": repo_id, "f": current},
+        )
 
 
 def _deferred_docs_labels(engine: GraphEngine, effective: EffectiveSchema, spec: docs.DocsSpec | None) -> set[str]:
@@ -971,9 +1059,15 @@ def _index_paths(
     judged: dict[str, list] = {}
     read: set[str] = set()  # files extracted, whose old marks go
 
+    effective_now = _effective_or_none(repo_root)
+    # False only under a valid `extends: none` schema: the built-in extractors then write nothing.
+    builtins_on = effective_now is None or effective_now.extends != "none"
+
     def index_one(rel_path: str, resolved: Path) -> None:
         nonlocal indexed
         if not resolved.exists() or not resolved.is_file():
+            return
+        if not builtins_on:  # extends: none -- the schema's own providers write everything
             return
         # One unparseable/locked file (or a transient Neo4j error mid-batch)
         # must not abort the whole batch: a full scan or watcher batch would
@@ -1313,6 +1407,10 @@ def _index_paths(
         except Exception as exc:
             _log_file_failure("mentions relink failed", repo_id, path, exc)
 
+    # Custom scripts and the ast relationships read what the passes above wrote.
+    if providers_ok:
+        batch_present = {rel for rel, p in by_rel_path.items() if p.is_file() and _is_provider_file(repo_root, p)}
+        _sync_derived(engine, repo_id, repo_root, effective_now, batch_present)
     return indexed
 
 
@@ -2402,6 +2500,14 @@ def remove_paths(
             # Nodes (still) at the deleted paths, with all their edges.
             engine.delete_extracted_nodes(repo_id, docs.EXTRACTOR, sorted(removed))
             _log_cache_stats()
+        if ok:
+            effective = _effective_or_none(repo_root)
+            if effective is not None:
+                if custom.custom_jobs(effective):
+                    custom.remove_files(engine, repo_id, effective, sorted(removed))
+                    custom.record_failures(engine, repo_id, set(removed), {})
+                if ast_provider.ast_spec(effective):
+                    ast_provider.sync(engine, repo_id, effective)
 
     return len(removed)
 
@@ -3076,6 +3182,7 @@ def full_scan(
             )
         if applied:
             _sync_docs_edges(engine, repo_id, repo_root, applied_docs)
+            _sync_derived(engine, repo_id, repo_root, _effective_or_none(repo_root), set(), full=True)
         engine.write_resolver_config(repo_id, resolver)
         _check_full_scan_claim(repo_id)  # taken over meanwhile: that scan stamps it
         engine.set_scan_options(repo_id, docs_path or "", mentions_enabled)

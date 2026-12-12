@@ -471,7 +471,7 @@ def test_list_shows_builtin_named_tools_as_ignored(runner, repo, store):
     }
     assert "ignored: shadows a locked tool" in flat(runner.invoke(app, ["config", "tools", "list", "--repo", str(repo)]).output)
     only_global = json.loads(runner.invoke(app, ["config", "tools", "list", "--global", "--json"]).stdout)["tools"]
-    assert only_global == [{"name": "search_component", "origin": "global", "locked": False, "ignored": "shadows a locked tool"}]
+    assert only_global == [{"name": "search_component", "origin": "global", "locked": False, "ignored": "shadows a locked tool", "kind": "cypher"}]
 
 
 def test_project_write_is_atomic_and_keeps_the_mode(runner, repo, tmp_path, monkeypatch):
@@ -535,3 +535,15 @@ def test_reset_refuses_a_symlinked_project_file(runner, repo, tmp_path):
     result = runner.invoke(app, ["config", "tools", "reset", "--repo", str(repo), "--yes"])
     assert result.exit_code == 1 and "symlink" in " ".join(result.output.split())
     assert (repo / TOOLS_FILENAME).is_symlink() and real.exists()
+
+
+def test_add_script_and_composition_tools_and_list_their_kinds(runner, settings, repo, store, tmp_path):
+    register(settings, repo)
+    script = "name: tally\ndescription: Tally.\nkind: script\nscript: tools/t.py\n"
+    composition = "name: both\ndescription: Both.\nkind: composition\nsteps:\n  - {name: a, tool: tally}\ntransform: merge\n"
+    assert add(runner, tmp_path, ["--repo", str(repo)], script, "tally").exit_code == 0
+    assert add(runner, tmp_path, ["--repo", str(repo)], composition, "both").exit_code == 0
+    refused = add(runner, tmp_path, ["--global"], script, "tally")
+    assert refused.exit_code == 1 and "script tools can only be declared in a repository" in flat(refused.output)
+    rows = json.loads(runner.invoke(app, ["config", "tools", "list", "--repo", str(repo), "--json"]).output)["tools"]
+    assert {r["name"]: r["kind"] for r in rows if not r["locked"]} == {"tally": "script", "both": "composition"}

@@ -427,6 +427,9 @@ table.dstable input[type="text"] { width: 100%; }
 .cfg-lock svg { width: 12px; height: 12px; }
 .cfg-badge, .cfg-global { font-family: var(--font-mono); font-size: 9.5px; text-transform: uppercase; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border); color: var(--meta); }
 .cfg-badge.info, .cfg-global { color: var(--accent); border-color: color-mix(in oklab, var(--accent), transparent 60%); }
+.cfg-yaml summary { cursor: pointer; font-size: 11px; color: var(--meta); }
+.cfg-yaml pre { font-family: var(--font-mono); font-size: 11px; white-space: pre-wrap; margin: 4px 0 0; }
+.cfg-sandbox-banner { margin-bottom: 12px; }
 .cfg-badge.warn { color: var(--warn); border-color: color-mix(in oklab, var(--warn), transparent 60%); }
 .cfg-badge.error { color: var(--danger); border-color: color-mix(in oklab, var(--danger), transparent 60%); }
 .modal-box.cfg-modal-box { width: min(720px, 92vw); display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 32px); overflow-y: auto; }
@@ -3376,6 +3379,27 @@ function configEntryRows(box, scope, section, items, nameKey) {
   });
   return box;
 }
+/* global-schema.json's node types or relationships: read-only rows with their YAML
+   (written with `devgraph config schema ... --global`; the built-ins stay locked chips) */
+function configGlobalSchemaBox(items, nameKey) {
+  const box = configEl("div", "");
+  box.appendChild(configLockedChips(items.filter(i => i.locked).map(i => i[nameKey])));
+  items.filter(i => !i.locked).forEach(item => {
+    const yaml = configEl("details", "cfg-yaml");
+    yaml.appendChild(configEl("summary", "", "YAML"));
+    yaml.appendChild(configEl("pre", "", item.yaml || ""));
+    box.appendChild(configRow(item[nameKey], "", [configEl("span", "cfg-global", "GLOBAL"), ...(item.badges || []).map(configBadgeEl), yaml], []));
+  });
+  return box;
+}
+/* the scripts a repository's files name (trust is CLI-only) and the files whose script failed at the last index */
+function configScriptsBox(block) {
+  const box = configEl("div", "");
+  (block.scripts || []).forEach(s => box.appendChild(configRow(s.path, "used by " + s.used_by.join(", "), (s.badges || []).map(configBadgeEl), [])));
+  (block.script_failures || []).forEach(f => box.appendChild(configRow(f.file, "",
+    [configBadgeEl({ level: "error", text: "Script failed", detail: f.reason })], [])));
+  return box;
+}
 function renderConfigScope(scope, block) {
   const isGlobal = scope === CONFIG_GLOBAL;
   const card = configEl("div", "card cfg-scope");
@@ -3403,8 +3427,9 @@ function renderConfigScope(scope, block) {
     : { fn: () => openConfigReset(scope, kind), where: { scope, action: "reset", section: kind } };
   const tools = block.tools;
   if (isGlobal) {
-    card.appendChild(configSection("Nodes", null, [], null, configLockedChips(block.node_types.map(t => t.label))));
-    card.appendChild(configSection("Relationships", null, [], null, configLockedChips(block.relationship_types.map(r => r.type))));
+    const gs = block.schema || { file: null, badges: [] };
+    card.appendChild(configSection("Nodes", gs.file, gs.badges || [], null, configGlobalSchemaBox(block.node_types, "label")));
+    card.appendChild(configSection("Relationships", gs.file, [], null, configGlobalSchemaBox(block.relationship_types, "type")));
     const box = configEl("div", "");
     tools.builtin.forEach(t => {
       const extras = [configEl("span", "tool-desc", t.description || "")];
@@ -3429,12 +3454,23 @@ function renderConfigScope(scope, block) {
       ? [configButton("Revoke trust", () => revokeConfigTrust(scope), { scope, action: "revoke", section: "tools" })] : [];
     card.appendChild(configSection("Tools", tools.file, tools.badges, add("tools"),
       configEntryRows(configEl("div", ""), scope, "tools", tools.entries, "name"), reset(tools, "tools"), revoke));
+    if ((block.scripts || []).length || (block.script_failures || []).length)
+      card.appendChild(configSection("Scripts", null, [], null, configScriptsBox(block)));
   }
   return card;
 }
 function renderConfigPage(model) {
   configModel = model;
+  const sandbox = model.global.sandbox;
+  const banner = [];
+  if (sandbox && !sandbox.available && model.projects.some(p => (p.scripts || []).length)) {
+    const el = configEl("div", "banner warn cfg-sandbox-banner");
+    el.appendChild(configEl("span", "", "Scripts are not run: " + (sandbox.reason || "the script sandbox is unavailable") +
+      ". Custom providers and script tools stay idle until it is available (`devgraph doctor` checks it)."));
+    banner.push(el);
+  }
   document.getElementById("configScopes").replaceChildren(
+    ...banner,
     renderConfigScope(CONFIG_GLOBAL, model.global),
     ...model.projects.map(p => renderConfigScope(p.repo_id, p)));
 }
@@ -4157,21 +4193,21 @@ async function loadConfigPage(quiet) {
    test_config_form_roundtrip.py. Field lists are in model order, which is
    also the order new keys are written in. */
 const CONFIG_FORM_FIELDS = {
-  tool: ["name", "description", "cypher", "parameters", "max_rows", "timeout_s"],
+  tool: ["name", "description", "kind", "cypher", "script", "steps", "transform", "returns", "parameters", "max_rows", "timeout_s"],
   parameter: ["name", "type", "required", "default", "description"],
   node_type: ["label", "key", "description", "color", "source", "metadata"],
   metadata: ["name", "type", "required", "description"],
   source: ["provider", "kind"],
   docs_source: ["provider", "paths", "where", "fields"],
   condition: ["field", "is", "starts_with", "contains", "like"],
-  relationship: ["type", "from", "to", "provider", "custom", "field", "color"],
-  custom: ["name", "params"],
+  relationship: ["type", "from", "to", "provider", "custom", "git", "ast", "field", "color"],
+  custom: ["name", "params", "script", "paths", "reads"],
   parameter_types: ["string", "integer", "float", "boolean"],
   metadata_types: ["string", "integer", "float", "boolean"],
   filesystem_kinds: ["file", "folder"],
   condition_operators: ["is", "starts_with", "contains", "like"],
-  source_providers: ["filesystem", "docs"],
-  relationship_providers: ["builtin", "custom", "filesystem", "docs"],
+  source_providers: ["filesystem", "docs", "custom"],
+  relationship_providers: ["builtin", "custom", "filesystem", "docs", "git", "ast"],
 };
 /* the validators' patterns (used as fullmatch) and limits, for advisory hints only */
 const CONFIG_FORM_LIMITS = {
@@ -4229,7 +4265,8 @@ const CONFIG_FORM_CHECKS = {
   relationship: { type: configFormLine, from: configFormLabels, to: configFormLine,
     provider: v => CONFIG_FORM_FIELDS.relationship_providers.includes(v), custom: v => v === null || configIsMap(v),
     field: v => v === null || configFormLine(v), color: v => v === null || configFormLine(v) },
-  custom: { name: configFormLine, params: v => configIsMap(v) && !Object.keys(v).length },
+  /* a parameter value: text, or a whole number or boolean (kept as written while its text is untouched) */
+  custom: { name: configFormLine, params: v => configIsMap(v) && Object.values(v).every(configFormOperand) },
 };
 /* `from` as the form shows it: a string, or a list joined with ", " */
 const configFormFromText = v => typeof v === "string" ? v : v.join(", ");
@@ -4291,6 +4328,8 @@ function configFormFromEntry(section, entry) {
     return { ok: true, form: {
       type: t(entry.type), from: "from" in entry ? configFormFromText(entry.from) : "", to: t(entry.to),
       provider: entry.provider || "builtin", custom: t(configIsMap(entry.custom) ? entry.custom.name : null), field: t(entry.field),
+      params: Object.entries(configIsMap(entry.custom) && configIsMap(entry.custom.params) ? entry.custom.params : {})
+        .map(([name, value]) => ({ name, value: t(value), open: { value } })),
       color: t(entry.color), open: entry } };
   }
   if (section === "tools") {
@@ -4398,12 +4437,16 @@ function configEntryFromForm(section, form, order) {
        away and back keeps it; an opened `custom: null` stays unless the form
        ends with a name under the custom provider */
     const block = configIsMap(open.custom) ? open.custom : null;
-    const named = form.provider === "custom" && form.custom !== "";
+    const params = (form.params || []).filter(p => p.name !== "");
+    const named = form.provider === "custom" && (form.custom !== "" || params.length > 0);
     if ("custom" in open && open.custom === null && !named) vals.custom = null;
     else if (form.provider === "custom" && (block || named)) {
       const c = {};
       configFormPut(c, block || {}, "name", form.custom, id);
-      if (block && "params" in block) c.params = block.params;
+      /* a value whose text is untouched keeps its opened type; an edited one is text */
+      if (params.length || (block && "params" in block)) {
+        c.params = Object.fromEntries(params.map(p => [p.name, p.open && "value" in p.open && configFormText(p.open.value) === p.value ? p.open.value : p.value]));
+      }
       vals.custom = configFormOrdered(c, Object.keys(block || {}), CONFIG_FORM_FIELDS.custom);
     }
     /* the front-matter field likewise: written only for the docs provider */
@@ -4525,7 +4568,7 @@ function configFormContext(model, scope) {
   const kind = k => (rows.find(r => configIsMap(r.entry) && configIsMap(r.entry.source) && r.entry.source.kind === k) || {}).label || null;
   return {
     labels: (schema && schema.extends === "none" ? [] : model.global.node_types.map(n => n.label)).concat(rows.map(r => r.label)),
-    relationship_types: model.global.relationship_types.map(r => r.type),
+    relationship_types: model.global.relationship_types.filter(r => r.locked).map(r => r.type),
     filesystem: { file: kind("file"), folder: kind("folder") },
     docs: rows.filter(r => configIsMap(r.entry) && configIsMap(r.entry.source) && r.entry.source.provider === "docs").map(r => r.label),
   };
@@ -4593,7 +4636,11 @@ function configFormHints(section, form, ctx) {
         hint("provider", "The builtin provider reuses one of DevGraph's relationship types; pick Custom, Filesystem or Markdown front matter to declare a new one.");
       } else if (form.provider !== "builtin" && builtin) hint("provider", "`" + form.type + "` is built in: use the builtin provider to reuse it.");
     }
-    if (form.provider === "custom") nameHint("custom", form.custom, L.PROPERTY_NAME_PATTERN, "A custom provider name");
+    if (form.provider === "custom") {
+      nameHint("custom", form.custom, L.PROPERTY_NAME_PATTERN, "A custom provider name");
+      form.params.forEach((p, i) => nameHint("params." + i + ".name", p.name, L.PROPERTY_NAME_PATTERN, "A parameter name"));
+      dupes(form.params, "params.", "parameter");
+    }
     if (form.provider === "docs" && !form.field) hint("field", "Name the front-matter key whose value names the target, for example service.");
     else if (form.provider === "docs" && [...form.field].length > L.MAX_FRONT_MATTER_KEY_LENGTH) {
       hint("field", "A front-matter key is at most " + L.MAX_FRONT_MATTER_KEY_LENGTH + " characters.");
@@ -5019,13 +5066,18 @@ function renderConfigForm(edit) {
       holder.style.display = f.provider === "custom" || f.provider === "docs" ? "" : "none";
       if (f.provider === "custom") {
         configFormField(holder, "custom", "Custom provider name", configFormText_("input", f.custom, v => { f.custom = v; }),
-          "Recorded as data; DevGraph does not run it.");
+          "Without a script this is recorded as data. To run a script, add script and paths in YAML.");
+        holder.appendChild(rows("Parameters", f.params, "parameter", "Add parameter", () => ({ name: "", value: "", open: {} }), (set, p, path) => {
+          text(set, path + "name", "Name", "name", p, "Lowercase letters, digits and underscores, starting with a letter.");
+          text(set, path + "value", "Value", "value", p, "Written as text; an untouched number or true/false stays as it was. The script reads it from ctx.params.");
+        }, "params."));
       } else if (f.provider === "docs") {
         configFormField(holder, "field", "Front-matter key", configFormText_("input", f.field, v => { f.field = v; }),
           "The name before the colon at the top of each file whose value names the target, for example service.");
       }
     };
-    configFormField(box, "provider", "Provider", configFormSelect(CONFIG_FORM_FIELDS.relationship_providers.map(p => [p, names[p]]), f.provider, [],
+    /* git and ast relationships, and scripted custom ones, carry a block the form doesn't edit: YAML only */
+    configFormField(box, "provider", "Provider", configFormSelect(CONFIG_FORM_FIELDS.relationship_providers.filter(p => names[p]).map(p => [p, names[p]]), f.provider, [],
       v => { f.provider = v; fillProvider(); configFormChanged(); }));
     box.appendChild(holder);
     fillProvider();

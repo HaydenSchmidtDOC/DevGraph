@@ -38,9 +38,13 @@ TOOL = """
 class StubEngine:
     def __init__(self) -> None:
         self.applied: dict[str, dict | None] = {}
+        self.failures: dict[str, list[str]] = {}  # repo_id -> Repository.script_failures
 
     def read_applied_schema(self, repo_id: str):
         return self.applied.get(repo_id)
+
+    def run_cypher(self, query, parameters=None):
+        return [{"f": self.failures.get(parameters["repo_id"], [])}]
 
 
 @pytest.fixture

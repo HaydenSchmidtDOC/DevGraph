@@ -227,8 +227,10 @@ Once connected, the registered tools are scoped by a `repo_id` argument.
 Read `devgraph://tool-catalog` instead of relying on a copied tool list.
 
 **Repository scope.** Each MCP session has a repository: `DEVGRAPH_MCP_REPO`
-if set, otherwise the repository containing the server's working directory.
-The server instructions name it, and so does `devgraph://project-tools`.
+if set, otherwise the repository containing the server's working directory,
+otherwise the one registered repository your client's roots lie in (asked once
+after `initialized`; the tool list then changes). The server instructions name
+an env or working-directory repository; `devgraph://project-tools` names any.
 
 - You can omit `repo_id` from a built-in tool call to use
   this session's repository.

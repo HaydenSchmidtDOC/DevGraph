@@ -9,6 +9,7 @@ the schema state (`schema_info`) computed from the applied schema.
 from __future__ import annotations
 
 import inspect
+import json
 import math
 from pathlib import Path
 from typing import Any, Callable
@@ -140,9 +141,25 @@ def _resolutions(records: list[Any]) -> dict[str, Any]:
     return {record.repo_id: resolve_tools(record) for record in records}
 
 
+def _kind_badges(entry: dict, scope: str) -> list[dict[str, str]]:
+    """A script or composition tool's kind badge; a global script tool is never served."""
+    kind = entry.get("kind", "cypher")
+    if kind == "script":
+        if scope == "global":
+            return [badge("error", "not-served", "Not served: scripts are per repository",
+                          f"A global tool can't name a script; move {entry.get('script')!r} into a repository's {TOOLS_FILENAME}.")]
+        return [badge("info", "kind-script", "Script",
+                      f"Runs {entry.get('script')!r} in the script sandbox, once the script is trusted.")]
+    if kind == "composition":
+        steps = [s.get("tool") for s in entry.get("steps") or [] if isinstance(s, dict)]
+        return [badge("info", "kind-composition", "Composition",
+                      f"Calls {', '.join(map(str, steps)) or 'its steps'} and combines the results ({entry.get('transform', 'concat')}).")]
+    return []
+
+
 def _global_entry(entry: dict, overridden_in: list[str]) -> dict[str, Any]:
     name = entry["name"]
-    badges: list[dict[str, str]] = []
+    badges: list[dict[str, str]] = _kind_badges(entry, "global")
     if name in builtin_tool_names():
         badges.append(badge("warn", "locked-shadow", "Ignored: shadows a locked tool",
                             "The fixed built-in implementation is used instead."))
@@ -153,9 +170,63 @@ def _global_entry(entry: dict, overridden_in: list[str]) -> dict[str, Any]:
             "entry": form_entry(entry), "badges": badges}
 
 
+def _global_schema_block() -> dict[str, Any]:
+    """`global-schema.json`: its node types and relationships as written, and whether it is valid."""
+    from devgraph.config.global_schema import (
+        GLOBAL_SCHEMA_FILENAME, GLOBAL_SCHEMA_NOTE, global_schema_bytes, global_schema_path, load_global_schema,
+    )
+    from devgraph.config.project_schema import ProjectSchemaError
+
+    path = global_schema_path()
+    document: Any = {}
+    state, error = "absent", None
+    try:
+        data = global_schema_bytes(path)
+    except ProjectSchemaError as exc:
+        data, state, error = None, "invalid", scrub(str(exc), path)
+    if data is not None:
+        try:
+            load_global_schema(path)
+            state = "valid"
+        except ProjectSchemaError as exc:
+            state, error = "invalid", scrub(str(exc), path)
+        try:
+            document = json.loads(data.decode("utf-8"))
+        except ValueError:  # malformed JSON or not UTF-8: listed as invalid, with no entries
+            document = {}
+    document = document if isinstance(document, dict) else {}
+
+    def rows(key: str, name_key: str) -> list[dict[str, Any]]:
+        return [
+            {name_key: e[name_key], "locked": False, "global": True, "editable": False,
+             "yaml": dump_entry(e), "entry": form_entry(e), "badges": []}
+            for e in document.get(key) or [] if isinstance(e, dict) and isinstance(e.get(name_key), str)
+        ]
+
+    return {
+        "file": GLOBAL_SCHEMA_FILENAME,
+        "state": state,
+        "error": error,
+        "note": GLOBAL_SCHEMA_NOTE,
+        "badges": [badge("error", "schema-invalid", f"{GLOBAL_SCHEMA_FILENAME} is invalid",
+                         f"{error} Every repository that extends the defaults refuses its schema until it is fixed.")]
+        if state == "invalid" else [],
+        "node_types": rows("node_types", "label"),
+        "relationships": rows("relationships", "type"),
+    }
+
+
+def _sandbox() -> dict[str, Any]:
+    from devgraph.sandbox.runner import unavailable_reason
+
+    reason = unavailable_reason()
+    return {"available": reason is None, "reason": reason}
+
+
 def build_global(records: list[Any], resolutions: dict[str, Any] | None = None) -> dict[str, Any]:
     """The global block; `resolutions` (repo id -> resolved status) saves resolving each repo again."""
     resolutions = resolutions if resolutions is not None else _resolutions(records)
+    global_schema = _global_schema_block()
     path = edits.tools_path(None)
     text, read_error = _read(path)
     state, error = _tools_file_state(path, text, read_error)
@@ -165,8 +236,11 @@ def build_global(records: list[Any], resolutions: dict[str, Any] | None = None) 
             if origin == "project (overrides global)":
                 overridden.setdefault(name, []).append(repo_id)
     return {
-        "node_types": [{"label": label, "locked": True} for label in BUILTIN_LABELS],
-        "relationship_types": [{"type": rel, "locked": True} for rel in RELATIONSHIP_TYPES],
+        "node_types": [{"label": label, "locked": True} for label in BUILTIN_LABELS] + global_schema["node_types"],
+        "relationship_types": [{"type": rel, "locked": True} for rel in RELATIONSHIP_TYPES]
+        + global_schema["relationships"],
+        "schema": global_schema,
+        "sandbox": _sandbox(),
         "tools": {
             "file": GLOBAL_TOOLS_FILENAME,
             "state": state,
@@ -184,7 +258,7 @@ def build_global(records: list[Any], resolutions: dict[str, Any] | None = None) 
 def _project_tool_entry(record: Any, status: Any, entry: dict, tools_path: Path, root: Path) -> dict[str, Any]:
     name = entry["name"]
     origin = status.origins.get(name)
-    badges: list[dict[str, str]] = []
+    badges: list[dict[str, str]] = _kind_badges(entry, "project")
     if not record.project_config_enabled:
         badges.append(badge("muted", "not-served", "Not served: project config disabled",
                             f"Enable it with `devgraph config enable {record.repo_id}`."))
@@ -320,6 +394,41 @@ def _schema_block(record: Any, root: Path, info: dict[str, Any], conflicts: list
     }
 
 
+def _script_rows(record: Any, root: Path) -> list[dict[str, Any]]:
+    """Each script the schema or tools file names, with its trust state."""
+    from devgraph.config import script_trust
+
+    if not record.project_config_enabled:
+        return []
+    rows = []
+    for status in script_trust.script_statuses(root):
+        command = script_trust.trust_command(record.repo_id)
+        if status.state == "trusted":
+            badges = [badge("info", "trusted", "Trusted", f"Runs in the sandbox; any change needs `{command}` again.")]
+        elif status.state in ("untrusted", "changed", "error"):
+            text = {"changed": "Changed since trusted", "error": "Trust state unreadable"}.get(status.state, "Not trusted")
+            badges = [badge("warn", "not-trusted", text,
+                            script_trust.untrusted_reason(status.path, status.state, record.repo_id) + "; trusting is CLI-only")]
+        elif status.state == "rejected":
+            badges = [badge("error", "script-rejected", "Rejected", f"The static scan refused it: {status.detail}")]
+        else:
+            badges = [badge("error", "script-missing", "Missing", status.detail)]
+        rows.append({
+            "path": status.path, "used_by": list(status.used_by), "state": status.state, "sha256": status.sha256,
+            "badges": badges,
+        })
+    return rows
+
+
+def _failure_rows(failures: list[str]) -> list[dict[str, str]]:
+    """The last index's script failures, one per file (`path<TAB>reason` as the custom provider records them)."""
+    rows = []
+    for line in failures:
+        path, _, reason = str(line).partition("\t")
+        rows.append({"file": path, "reason": reason})
+    return rows
+
+
 def build_project(
     record: Any, schema_info: Callable[[Any], dict[str, Any]], status: Any | None = None,
     conflicts: list[dict] | None = None,
@@ -342,15 +451,19 @@ def build_project(
                             "Project tools are not served until it is enabled."))
     elif not (state == "invalid" and status.project_trust == "trusted"):  # an invalid file serves nothing new
         badges += _trust_badges(record.repo_id, status.project_trust)
+    info = schema_info(record)
+    failures = list(info.get("script_failures") or [])
     return {
         "repo_id": record.repo_id,
         "display_path": _display_path(root),
+        "scripts": _script_rows(record, root),
+        "script_failures": _failure_rows(failures),
         "project_config_enabled": record.project_config_enabled,
         "effect_notes": {
             "tools": edits.tools_effect_note(root, record),
             "schema": edits.schema_effect_note(root, record),
         },
-        "schema": _schema_block(record, root, schema_info(record), conflicts or []),
+        "schema": _schema_block(record, root, info, conflicts or []),
         "tools": {
             "file": TOOLS_FILENAME,
             "state": state,

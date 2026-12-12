@@ -1555,7 +1555,7 @@ const ok = scopeBlock => ({ status: 200, body: { ok: true, written: true, warnin
     ["a string key", "node_types", { ...NODE_OK(), key: "slug" }, FIELD("key")],
     ["a source with an extra key", "node_types", { ...NODE_OK(), source: { provider: "filesystem", kind: "file", glob: "*" } },
       "This entry's source has a setting the form doesn't edit: `glob`. Edit it as YAML."],
-    ["a source with another provider", "node_types", { ...NODE_OK(), source: { provider: "git", kind: "file" } }, FIELD("source.provider")],
+    ["a source with another provider", "node_types", { ...NODE_OK(), source: { provider: "svn", kind: "file" } }, FIELD("source.provider")],
     ["a source with no kind", "node_types", { ...NODE_OK(), source: { provider: "filesystem" } }, FIELD("source.kind")],
     ["an unknown metadata key", "node_types", { ...NODE_OK(), metadata: [{ name: "slug", unique: true }] }, FIELD("metadata.0.unique")],
     ["a metadata type outside the enum", "node_types", { ...NODE_OK(), metadata: [{ name: "slug", type: "date" }] }, FIELD("metadata.0.type")],
@@ -1738,6 +1738,7 @@ const ok = scopeBlock => ({ status: 200, body: { ok: true, written: true, warnin
     { type: "DOCUMENTS", from: ["Runbook", "Service"], to: "Service", provider: "custom", custom: { name: "runbook_links" }, color: "#1f77b4" },
     { type: "DOCUMENTS", from: "Runbook", to: "Service", provider: "custom", custom: { name: "runbook_links", params: {} } },
     { type: "DOCUMENTS", from: "Runbook", to: "Service", provider: "custom", custom: { params: {}, name: "x" } },
+    { type: "DOCUMENTS", from: "Runbook", to: "Service", provider: "custom", custom: { name: "x", params: { depth: 2, strict: true, prefix: "svc" } } },
     { type: "IS_CHILD_OF", from: ["File", "Folder"], to: "Folder", provider: "filesystem" },
     { type: "OWNS", from: ["Team"], to: "Service", provider: "builtin", color: null, custom: null },
     { to: "B", type: "T", from: "A", provider: "custom", custom: null },
@@ -1762,11 +1763,13 @@ const ok = scopeBlock => ({ status: 200, body: { ok: true, written: true, warnin
   const REL = { type: "T", from: "A", to: "B" };
   [["an unknown relationship key", { ...REL, extra: 1 }, FIELD("extra")],
     ["an unknown custom key", { ...REL, provider: "custom", custom: { name: "x", module: "m" } }, FIELD("custom.module")],
-    ["non-empty custom params", { ...REL, provider: "custom", custom: { name: "x", params: { a: 1 } } }, FIELD("custom.params")],
+    ["a null custom param", { ...REL, provider: "custom", custom: { name: "x", params: { a: null } } }, FIELD("custom.params")],
+    ["a float custom param", { ...REL, provider: "custom", custom: { name: "x", params: { a: 0.5 } } }, FIELD("custom.params")],
+    ["a multi-line custom param", { ...REL, provider: "custom", custom: { name: "x", params: { a: "b\nc" } } }, FIELD("custom.params")],
     ["custom params that are not a mapping", { ...REL, provider: "custom", custom: { name: "x", params: [] } }, FIELD("custom.params")],
     ["a custom block that is not a mapping", { ...REL, provider: "custom", custom: "x" }, FIELD("custom")],
     ["a non-text custom name", { ...REL, provider: "custom", custom: { name: 3 } }, FIELD("custom.name")],
-    ["a provider outside the enum", { ...REL, provider: "git" }, FIELD("provider")],
+    ["a provider outside the enum", { ...REL, provider: "svn" }, FIELD("provider")],
     ["a custom block under builtin", { ...REL, provider: "builtin", custom: { name: "x" } }, CUSTOM_PROVIDER],
     ["a custom block with no provider", { ...REL, custom: { name: "x" } }, CUSTOM_PROVIDER],
     ["a custom block under filesystem", { ...REL, provider: "filesystem", custom: {} }, CUSTOM_PROVIDER],
@@ -1797,7 +1800,7 @@ const ok = scopeBlock => ({ status: 200, body: { ok: true, written: true, warnin
   });
   const relBack = (e, edit) => { const f = relForm(e); edit(f); return api.configEntryFromForm("relationships", f, Object.keys(e)); };
   const fromOf = (e, text) => relBack(e, f => { f.from = text; }).from;
-  check("an untouched one-item from list stays a list", j(back("relationships", REL_OK[5]).from) === j(["Team"]), j(back("relationships", REL_OK[5])));
+  check("an untouched one-item from list stays a list", j(back("relationships", REL_OK[6]).from) === j(["Team"]), j(back("relationships", REL_OK[6])));
   check("editing a from string to two labels writes a list", j(fromOf(REL, "A, B")) === j(["A", "B"]), j(fromOf(REL, "A, B")));
   check("editing a from list down to one label keeps a list", j(fromOf(REL_OK[1], "Runbook")) === j(["Runbook"]), j(fromOf(REL_OK[1], "Runbook")));
   check("editing a from string to another label keeps a string", fromOf(REL, " C ") === "C", j(fromOf(REL, " C ")));
@@ -1831,13 +1834,33 @@ const ok = scopeBlock => ({ status: 200, body: { ok: true, written: true, warnin
   rf.custom = "";
   rm = api.configEntryFromForm("relationships", rf, Object.keys(REL_OK[2]));
   check("an emptied name in an opened custom block drops only the name", j(rm.custom) === j({ params: {} }), j(rm));
-  rm = relBack(REL_OK[6], f => { f.type = "U"; });
+  rm = relBack(REL_OK[7], f => { f.type = "U"; });
   check("an opened custom: null is kept while the name stays empty", "custom" in rm && rm.custom === null, j(rm));
-  rm = relBack(REL_OK[6], f => { f.custom = "named"; });
+  rm = relBack(REL_OK[7], f => { f.custom = "named"; });
   check("...and becomes a block once a name is typed", j(rm.custom) === j({ name: "named" }), j(rm));
-  rm = relBack(REL_OK[6], f => { f.custom = "named"; f.provider = "builtin"; });
+  rm = relBack(REL_OK[7], f => { f.custom = "named"; f.provider = "builtin"; });
   check("...but stays custom: null when the provider is then switched away (only a name under custom replaces it)",
     "custom" in rm && rm.custom === null && rm.provider === "builtin", j(rm));
+  rf = relForm(REL_OK[4]);
+  check("custom params show as name/value rows in their order, values as text",
+    j(rf.params.map(p => [p.name, p.value])) === j([["depth", "2"], ["strict", "true"], ["prefix", "svc"]]), j(rf.params));
+  rm = relBack(REL_OK[4], f => { f.params[2].value = "api"; f.params.push({ name: "limit", value: "5", open: {} }); });
+  check("untouched param values keep their type; edited and added ones are text, appended in row order",
+    j(rm.custom.params) === j({ depth: 2, strict: true, prefix: "api", limit: "5" }), j(rm));
+  rm = relBack(REL_OK[4], f => { f.params = [{ name: "", value: "x", open: {} }]; });
+  check("removing every param (or leaving only nameless rows) keeps an empty params mapping", j(rm.custom) === j({ name: "x", params: {} }), j(rm));
+  rm = relBack(REL, f => { f.provider = "custom"; f.params = [{ name: "depth", value: "3", open: {} }]; });
+  check("params alone, under custom, write a custom block", j(rm.custom) === j({ params: { depth: "3" } }), j(rm));
+  rm = relBack(REL_OK[4], f => { f.provider = "builtin"; });
+  check("params are not written under another provider", !("custom" in rm), j(rm));
+  rf = relForm(REL);
+  rf.provider = "custom";
+  rf.custom = "x";
+  rf.params = [{ name: "Bad", value: "", open: {} }, { name: "ok", value: "", open: {} }, { name: "ok", value: "", open: {} }, { name: "", value: "1", open: {} }];
+  const ph = api.configFormHints("relationships", rf, null);
+  check("param hints: invalid, duplicate and missing names", ph.some(h => h.field === "params.0.name" && /lowercase/.test(h.text)) &&
+    ph.some(h => h.field === "params.2.name" && /also named ok/.test(h.text)) && ph.some(h => h.field === "params.3.name" && /required/.test(h.text)) &&
+    !ph.some(h => h.field === "params.1.name"), j(ph));
   rm = relBack(REL_OK[1], f => { f.color = ""; f.to = "Doc"; });
   check("a cleared colour is omitted; an edited to is written", !("color" in rm) && rm.to === "Doc", j(rm));
   check("relationship YAML: from as a flow list, custom as a nested block, keys in model order",
@@ -1971,7 +1994,7 @@ const ok = scopeBlock => ({ status: 200, body: { ok: true, written: true, warnin
     b.schema.node_types = [{ label: "Runbook", yaml: "label: Runbook\nkey: [slug]\n", entry: RUNBOOK, editable: true, badges: [] }];
     b.schema.relationships = [
       { type: "OWNS", yaml: REL_YAML, entry: REL_ENTRY, editable: true, badges: [] },
-      { type: "PARAMS", yaml: "type: PARAMS\n", entry: { type: "PARAMS", from: "A", to: "B", provider: "custom", custom: { name: "x", params: { a: 1 } } },
+      { type: "PARAMS", yaml: "type: PARAMS\n", entry: { type: "PARAMS", from: "A", to: "B", provider: "custom", custom: { name: "x", params: { a: null } } },
         editable: true, badges: [] },
       { type: "HOSTILE_REL", yaml: "type: HOSTILE_REL\n", entry: { type: HOSTILE, from: HOSTILE, to: HOSTILE, provider: "custom", custom: { name: HOSTILE }, color: HOSTILE },
         editable: true, badges: [] }];
@@ -2105,7 +2128,7 @@ const ok = scopeBlock => ({ status: 200, body: { ok: true, written: true, warnin
   check("a line break in a single-line field opens in YAML, naming the field", formOff(FIELD("parameters.0.description")),
     els.configFormNoticeText.textContent);
   await editRow("repo-b", "PARAMS");
-  check("a relationship with non-empty custom.params opens in YAML, naming the field", formOff(FIELD("custom.params")),
+  check("a relationship with a custom param the form can't carry (null) opens in YAML, naming the field", formOff(FIELD("custom.params")),
     els.configFormNoticeText.textContent);
   els.configModalCancel.fire("click");
 
@@ -2509,6 +2532,17 @@ const ok = scopeBlock => ({ status: 200, body: { ok: true, written: true, warnin
   check("the custom name control is among the form's controls only while shown",
     api.formEls.all.includes(formCtl("Custom provider name")) && api.formEls.all.filter(c => c.tagName === "INPUT" && c.type === "text").length === 5,
     String(api.formEls.all.length));
+  await typeIn(formCtl("Custom provider name"), "owners");
+  const addParam = find(els.configForm, e => e.tagName === "BUTTON" && e.textContent === "Add parameter")[0];
+  check("a custom relationship shows a Parameters group with an Add parameter button", !!group("Parameters") && !!addParam, "");
+  await press(addParam);
+  check("Add parameter adds a row and focuses its name", rowsOf("Parameters").length === 1 && focused === formCtl("Name", 0, rowsOf("Parameters")[0]),
+    focused && focused.id);
+  await typeIn(formCtl("Name", 0, rowsOf("Parameters")[0]), "depth");
+  await typeIn(formCtl("Value", 0, rowsOf("Parameters")[0]), "3");
+  check("...and the typed param reaches the YAML under custom.params", /custom:\n  name: owners\n  params:\n    depth: "3"/.test(els.configYaml.value),
+    els.configYaml.value);
+  check("every param control has a label", labelled(els.configForm).length === 0, j(labelled(els.configForm).map(c => c.id)));
   els.configModalCancel.fire("click");
   // a form edit is a textarea edit: crossName cleared, a confirm dropped, Save sends the textarea's text
   api.renderConfigPage(FM());
@@ -3134,6 +3168,37 @@ const ok = scopeBlock => ({ status: 200, body: { ok: true, written: true, warnin
   check("...and nothing docs-sourced reaches innerHTML", allEls.every(e => !e._html.includes("<img") && !e._html.includes("onerror")),
     j(allEls.filter(e => e._html.includes("<img")).map(e => e._html)));
   els.configModalCancel.fire("click");
+
+  // 48. global schema entries, script trust and failures, and the sandbox banner (#1 closing slice)
+  const slice = () => {
+    const m = MODEL();
+    m.global.node_types.push({ label: HOSTILE, locked: false, global: true, editable: false, yaml: "label: Shelf\n", badges: [] });
+    m.global.relationship_types.push({ type: "SHELVED_IN", locked: false, global: true, editable: false, yaml: "type: SHELVED_IN\n", badges: [] });
+    m.global.schema = { file: "global-schema.json", state: "valid", error: null, badges: [] };
+    m.global.sandbox = { available: false, reason: "no Podman" };
+    m.projects[0].scripts = [{ path: "tools/a.py", used_by: ["tool scripted"], state: "untrusted", sha256: "x",
+      badges: [{ level: "warn", kind: "not-trusted", text: "Not trusted", detail: "run devgraph config scripts trust repo-a" }] }];
+    m.projects[0].script_failures = [{ file: "config/main.ini", reason: "timed out" }];
+    return m;
+  };
+  api.renderConfigPage(slice());
+  const gcard = card("__global__");
+  check("a global node type is a read-only GLOBAL row with its YAML, beside the locked chips",
+    !!rowFor(gcard, HOSTILE) && byClass(rowFor(gcard, HOSTILE), "cfg-global").length === 1 &&
+    find(rowFor(gcard, HOSTILE), e => e.tagName === "BUTTON").length === 0 && !!rowFor(gcard, "SHELVED_IN") &&
+    byClass(gcard, "cfg-chip").length === 3, gcard.textContent);
+  const scriptRow = rowFor(card("repo-a"), "tools/a.py");
+  check("a declared script shows its users and trust badge; a failed file its reason",
+    scriptRow && /used by tool scripted/.test(scriptRow.textContent) && /Not trusted/.test(scriptRow.textContent) &&
+    !!rowFor(card("repo-a"), "config/main.ini") && !rowFor(card("repo-b"), "tools/a.py"), scriptRow && scriptRow.textContent);
+  const banners = byClass(els.configScopes, "cfg-sandbox-banner");
+  check("the sandbox-unavailable banner shows when a repository declares scripts", banners.length === 1 && /no Podman/.test(banners[0].textContent),
+    banners.map(b => b.textContent));
+  const noScripts = slice();
+  noScripts.projects[0].scripts = [];
+  api.renderConfigPage(noScripts);
+  check("...and not when none does", byClass(els.configScopes, "cfg-sandbox-banner").length === 0, "banner shown");
+  api.renderConfigPage(MODEL());
 
   console.log(failures ? "\n" + failures + " FAILED" : "\nall passed");
   process.exit(failures ? 1 : 0);

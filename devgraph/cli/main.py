@@ -1156,6 +1156,60 @@ def _global_tools_findings(repos: list[Any]) -> list[dict[str, Any]]:
     return findings
 
 
+def _script_findings(repos: list[Any], engine: Any = None, sandbox: bool = False) -> list[dict[str, Any]]:
+    """Per-repository scripts the schema and tools files name, in the shape of
+    `_project_tools_findings`: a rejected or missing script fails (it can never
+    run); an untrusted or changed one is a warning. With `engine`, the failures
+    the last index recorded (`script_failures`); with `sandbox`, whether the
+    sandbox can run at all when any script is declared."""
+    from devgraph.config.script_trust import script_statuses, trust_command
+
+    findings: list[dict[str, Any]] = []
+    any_script = False
+    for repo in sorted(repos, key=lambda r: r.repo_id):
+        statuses = script_statuses(repo.path)
+        any_script = any_script or bool(statuses)
+        for status in statuses:
+            where = f"script {status.path} ({', '.join(status.used_by)})"
+            if status.state == "trusted":
+                findings.append({"repo_id": repo.repo_id, "status": "valid", "detail": f"{where}: trusted", "failed": False})
+            elif status.state in ("untrusted", "changed"):
+                why = "changed since it was trusted" if status.state == "changed" else "not trusted"
+                findings.append({
+                    "repo_id": repo.repo_id, "status": "warning", "failed": False,
+                    "detail": f"{where}: {why}; not run until you review it and run `{trust_command(getattr(repo, 'hint_id', repo.repo_id))}`",
+                })
+            else:
+                label = "rejected" if status.state == "rejected" else "unusable"
+                findings.append({"repo_id": repo.repo_id, "status": label, "detail": f"{where}: {status.detail}", "failed": True})
+        if engine is not None and statuses:
+            try:
+                rows = engine.run_cypher(
+                    "MATCH (r:Repository {repo_id: $repo_id}) RETURN coalesce(r.script_failures, []) AS f",
+                    {"repo_id": repo.repo_id},
+                )
+            except Exception as exc:
+                rows = []
+                findings.append({"repo_id": repo.repo_id, "status": "warning", "failed": False,
+                                 "detail": f"could not read the recorded script failures: {exc}"})
+            for entry in rows[0]["f"] if rows else []:
+                file, _, reason = entry.partition("\t")
+                findings.append({
+                    "repo_id": repo.repo_id, "status": "warning", "failed": False,
+                    "detail": f"{file}: last index kept its previous graph: {reason}",
+                })
+    if sandbox and any_script:
+        from devgraph.sandbox.runner import unavailable_reason
+
+        reason = unavailable_reason()
+        if reason:
+            findings.append({"repo_id": "sandbox", "status": "warning", "failed": False,
+                             "detail": reason})
+        else:
+            findings.append({"repo_id": "sandbox", "status": "valid", "failed": False, "detail": "Podman available"})
+    return findings
+
+
 def _stale_schema_objects(engine: Any, repos: list[Any]) -> list[Any]:
     """Generated constraints/indexes no repository uses (schema_constraints.stale_generated_objects),
     also counting the labels registered repositories' files declare but have not applied yet."""
@@ -1538,6 +1592,25 @@ def doctor(
             console.print(f"  [yellow][!] {subject}:[/yellow] {escape(finding['detail'])}")
         else:
             console.print(f"  [green][OK][/green] {subject}: {escape(finding['detail'])}")
+
+    console.print("[bold]Scripts[/bold]")
+    scripts_engine = GraphEngine(settings.neo4j_uri, settings.neo4j_user, settings.neo4j_password) if neo4j_reachable else None
+    try:
+        script_findings = _script_findings(present_repos, scripts_engine, sandbox=True)
+    finally:
+        if scripts_engine is not None:
+            scripts_engine.close()
+    if not script_findings:
+        console.print("  [green][OK][/green] no scripts declared")
+    for finding in script_findings:
+        subject = escape(str(finding["repo_id"]))
+        if finding["failed"]:
+            console.print(f"  [red][X] {subject}:[/red] {escape(finding['detail'])}", soft_wrap=True)
+            any_failed = True
+        elif finding["status"] == "warning":
+            console.print(f"  [yellow][!] {subject}:[/yellow] {escape(finding['detail'])}", soft_wrap=True)
+        else:
+            console.print(f"  [green][OK][/green] {subject}: {escape(finding['detail'])}", soft_wrap=True)
 
     # 7c. Schema drift: needs the graph, so it is skipped when Neo4j is down.
     console.print("[bold]Schema drift[/bold]")
@@ -2731,24 +2804,35 @@ def _schema_report(repo_root: Path | None) -> dict[str, Any]:
     from devgraph.config.project_switch import project_config_enabled
     from devgraph.graph.schema import BUILTIN_LABELS, RELATIONSHIP_TYPES
 
+    from devgraph.config.global_schema import GLOBAL_SCHEMA_FILENAME, load_global_schema, merge_declarations
+
     enabled = True if repo_root is None else project_config_enabled(repo_root)
     declaration = None if repo_root is None else load_project_schema(repo_root)
     origin = None if repo_root is None else str(project_schema_path(repo_root))
-    effective = resolve_declaration(declaration, origin=origin or SCHEMA_FILENAME)
+    global_declaration = load_global_schema()
+    effective = resolve_declaration(
+        merge_declarations(global_declaration, declaration, origin=origin or SCHEMA_FILENAME), origin=origin or SCHEMA_FILENAME
+    )
     inherits = effective.extends == "default"
+    project_names = set() if declaration is None else (
+        {n.label for n in declaration.node_types} | {r.type for r in declaration.relationships}
+    )
+
+    def entry_origin(name: str) -> str:
+        return SCHEMA_FILENAME if name in project_names or global_declaration is None else GLOBAL_SCHEMA_FILENAME
 
     node_types: list[dict[str, Any]] = [
         {"label": label, "origin": "built-in", "key": None, "color": None} for label in (BUILTIN_LABELS if inherits else ())
     ]
     node_types += [
-        {"label": n.label, "origin": SCHEMA_FILENAME, "key": list(n.key), "color": n.color} for n in effective.node_types
+        {"label": n.label, "origin": entry_origin(n.label), "key": list(n.key), "color": n.color} for n in effective.node_types
     ]
     relationships: list[dict[str, Any]] = [
         {"type": rel, "origin": "built-in", "from": None, "to": None, "provider": "builtin", "color": None}
         for rel in (RELATIONSHIP_TYPES if inherits else ())
     ]
     relationships += [
-        {"type": r.type, "origin": SCHEMA_FILENAME, "from": r.from_, "to": r.to, "provider": r.provider, "color": r.color}
+        {"type": r.type, "origin": entry_origin(r.type), "from": r.from_, "to": r.to, "provider": r.provider, "color": r.color}
         for r in effective.relationships
     ]
     if repo_root is None:
@@ -2824,7 +2908,7 @@ def _tools_report(repo_root: Path) -> dict[str, Any]:
 def config_show(
     ctx: typer.Context,
     repo: Optional[Path] = typer.Option(None, "--repo", help="Repository root (default: current directory)."),
-    global_only: bool = typer.Option(False, "--global", help="Show only DevGraph's built-in schema."),
+    global_only: bool = typer.Option(False, "--global", help="Show only DevGraph's built-in schema and the global schema store."),
     as_json: bool = typer.Option(False, "--json", help="Output as JSON."),
 ) -> None:
     """Show the effective graph schema for a repository and where each entry comes from.
@@ -2960,13 +3044,136 @@ def config_validate(
         hint_id = "<repo_id>" if project_config_enabled(root) else _registered_repo_id(root)
         repos = [SimpleNamespace(repo_id=str(root), path=root, hint_id=hint_id)]
 
-    findings = _project_schema_findings(repos) + _project_tools_findings(repos) + _global_tools_findings(repos)
+    findings = (
+        _project_schema_findings(repos) + _project_tools_findings(repos) + _global_tools_findings(repos)
+        + _script_findings(repos)
+    )
     for finding in findings:
         colour = "red" if finding["failed"] else ("yellow" if finding["status"] in ("warning", "disabled", "notice") else "green")
         subject = escape(str(finding["repo_id"] or "cross-repository"))
         console.print(f"[{colour}]{finding['status']}[/{colour}] {subject}: {escape(finding['detail'])}")
     if any(finding["failed"] for finding in findings):
         raise typer.Exit(code=1)
+
+
+scripts_app = typer.Typer(
+    help="Approve the repository scripts a schema or tools file names (custom providers, script tools). "
+    "A script runs only once trusted, pinned to its bytes.",
+    no_args_is_help=True,
+)
+config_app.add_typer(scripts_app, name="scripts")
+
+_SCRIPT_BLOCKED = ("rejected", "missing", "error")
+
+
+def _script_line(status: Any) -> str:
+    colour = "green" if status.state == "trusted" else ("yellow" if status.state in ("untrusted", "changed") else "red")
+    line = f"[{colour}]{status.state}[/{colour}] {escape(status.path)} ({escape(', '.join(status.used_by))})"
+    if status.sha256:
+        line += f" sha256 {status.sha256[:12]}"
+    if status.detail:
+        line += f": {escape(status.detail)}"
+    return line
+
+
+@scripts_app.command("list")
+def config_scripts_list(
+    repo: Optional[str] = typer.Argument(None, help="Registered repo id or path (default: the repository containing the current directory)."),
+) -> None:
+    """List the scripts a repository's schema and tools files name, with their trust state."""
+    from devgraph.config.script_trust import script_statuses
+
+    record = _trust_target(repo)
+    statuses = script_statuses(record.path)
+    if not statuses:
+        console.print(f"No scripts named in {escape(record.repo_id)}'s schema or tools file.")
+        return
+    for status in statuses:
+        console.print(_script_line(status), highlight=False, soft_wrap=True)
+
+
+@scripts_app.command("trust")
+def config_scripts_trust(
+    repo: Optional[str] = typer.Argument(None, help="Registered repo id or path (default: the repository containing the current directory)."),
+    sha256: Optional[list[str]] = typer.Option(
+        None, "--sha256",
+        help="For CI: approve without asking, only the script given as path=hex, and only if that is its sha256. Repeatable.",
+    ),
+) -> None:
+    """Approve a repository's untrusted or changed scripts: shows each one's source and sha256, then pins exactly those bytes.
+
+    Rejected (static check) or missing scripts can't be trusted; fix them first.
+    """
+    from devgraph.config.script_trust import script_statuses
+
+    record = _trust_target(repo)
+    statuses = {s.path: s for s in script_statuses(record.path)}
+    for status in statuses.values():
+        if status.state in _SCRIPT_BLOCKED:
+            console.print(_script_line(status) + " (can't be trusted until fixed)", highlight=False, soft_wrap=True)
+    if sha256:
+        chosen = []
+        for pin in sha256:
+            path, sep, digest = pin.partition("=")
+            status = statuses.get(path.strip().replace("\\", "/"))
+            if not sep or status is None:
+                raise _tools_fail(f"--sha256 {pin!r} does not name a script of {record.repo_id} as path=hex; nothing was trusted")
+            if status.state in _SCRIPT_BLOCKED or status.sha256 != digest.strip().lower():
+                raise _tools_fail(f"--sha256 does not match {status.path}; nothing was trusted")
+            chosen.append(status)
+    else:
+        chosen = [s for s in statuses.values() if s.state in ("untrusted", "changed")]
+        if not chosen:
+            console.print(f"No untrusted scripts in {escape(record.repo_id)}; nothing to trust.")
+            if any(s.state in _SCRIPT_BLOCKED for s in statuses.values()):
+                raise typer.Exit(code=1)
+            return
+        for status in chosen:
+            console.print(f"\n[cyan]{escape(status.path)}[/cyan] ({escape(', '.join(status.used_by))}), {escape(status.state)}")
+            console.print(f"sha256: {escape(status.sha256)}")
+            console.print(escape((status.source or "").rstrip()), highlight=False, soft_wrap=True)
+        console.print(
+            "\nA trusted script runs in the devgraph-sandbox container on every index of the files it names. "
+            "The sandbox is defence in depth, not a security boundary.", soft_wrap=True,
+        )
+        if not _stdin_is_tty():
+            raise _tools_fail("no terminal to confirm on: approving scripts needs the user at a terminal to review them "
+                              f"and run `devgraph config scripts trust {record.repo_id}` (or pass --sha256 path=hex)")
+        if not typer.confirm(f"Trust these scripts for {record.repo_id}?", default=False):
+            console.print("Not trusted.")
+            raise typer.Exit(code=1)
+    registry = _get_registry()
+    try:
+        for status in chosen:
+            registry.set_script_sha256(record.repo_id, status.path, status.sha256)
+    finally:
+        registry.close()
+    names = ", ".join(s.path for s in chosen)
+    console.print(f"[green][OK][/green] Trusted {escape(names)} for {escape(record.repo_id)}; "
+                  f"`devgraph rescan {escape(record.repo_id)}` indexes with them now.", soft_wrap=True)
+
+
+@scripts_app.command("untrust")
+def config_scripts_untrust(
+    repo: Optional[str] = typer.Argument(None, help="Registered repo id or path (default: the repository containing the current directory)."),
+    path: Optional[list[str]] = typer.Option(None, "--path", help="Only this repo-relative script (repeatable; default: all)."),
+) -> None:
+    """Stop running a repository's scripts until they are trusted again."""
+    record = _trust_target(repo)
+    registry = _get_registry()
+    try:
+        approved = registry.script_trust(record.repo_id)
+        targets = [p.replace("\\", "/") for p in path] if path else sorted(approved)
+        revoked = [p for p in targets if p in approved]
+        for p in revoked:
+            registry.set_script_sha256(record.repo_id, p, None)
+    finally:
+        registry.close()
+    if not revoked:
+        console.print(f"No matching trusted scripts in {escape(record.repo_id)}; nothing to do.")
+        return
+    console.print(f"[green][OK][/green] Revoked trust in {escape(', '.join(revoked))} for {escape(record.repo_id)}.",
+                  soft_wrap=True)
 
 
 tools_app = typer.Typer(
@@ -3105,6 +3312,11 @@ def config_tools_list(
             rows.append({"name": name, "origin": origin, "locked": False})
         rows += [{"name": n, "origin": "global", "locked": False, **ignored} for n in global_tools if n in builtin]
         rows += [{"name": n, "origin": "project", "locked": False, **ignored} for n in project_names if n in builtin]
+    kinds = {t.name: t.kind for t in global_tools.values()}
+    kinds.update({t.name: t.kind for t in (declared_project.tools if declared_project else ())})
+    for row in rows:
+        if not row["locked"]:
+            row["kind"] = kinds[row["name"]]  # cypher, script or composition
 
     record = None if root is None else _scope_record(root)
     serves = record is not None and record.active and record.project_config_enabled
@@ -3115,11 +3327,12 @@ def config_tools_list(
     table = Table(title="Global tools" if root is None else escape(f"Tools for {root}"))
     table.add_column("Name", style="cyan")
     table.add_column("Origin")
+    table.add_column("Kind")
     for row in rows:
         origin = row["origin"] + (" (locked)" if row["locked"] else "")
         if row.get("ignored"):
             origin += f" — ignored: {row['ignored']}"
-        table.add_row(escape(row["name"]), origin)
+        table.add_row(escape(row["name"]), origin, escape(row.get("kind", "\u2014")))
     console.print(table)
     if not serves:  # unregistered or disabled; or the global note for --global
         console.print(escape(_tools_scope_note(root)), soft_wrap=True)
@@ -3220,7 +3433,15 @@ def config_tools_trust(
             shape = f"{p.type}, " + ("required" if p.required else f"optional, default {p.default!r}")
             line = f"  parameter {p.name} ({shape})" + (f": {p.description}" if p.description else "")
             console.print(escape(line), highlight=False, soft_wrap=True)
-        console.print(escape(tool.cypher.rstrip()), highlight=False, soft_wrap=True)
+        if tool.kind != "cypher":
+            console.print(escape(f"  kind: {tool.kind}"), highlight=False)
+        if tool.script:
+            console.print(escape(f"  script: {tool.script} (runs only once trusted with `devgraph config scripts trust`)"),
+                          highlight=False, soft_wrap=True)
+        for step in tool.steps:
+            console.print(escape(f"  step {step.name}: {step.tool} {step.args}"), highlight=False, soft_wrap=True)
+        if tool.cypher:
+            console.print(escape(tool.cypher.rstrip()), highlight=False, soft_wrap=True)
     if not declared.tools:
         console.print("(no tools)")
     console.print(f"\nsha256: {escape(digest)}")
@@ -3356,7 +3577,7 @@ def config_tools_reset(
 
 
 schema_app = typer.Typer(
-    help="List, add, edit, delete or reset node types and relationships in a repository's devgraph.schema.yaml.",
+    help="List, add, edit, delete or reset node types and relationships in a repository's devgraph.schema.yaml, or with --global in the global schema store.",
     no_args_is_help=True,
 )
 config_app.add_typer(schema_app, name="schema")
@@ -3415,6 +3636,24 @@ def _schema_follow_up(root: Path, result) -> None:
             console.print(f"[yellow]Warning:[/yellow] {escape(finding['detail'])}", soft_wrap=True)
 
 
+def _global_schema_done(verb: str, section: str, name: str) -> None:
+    from devgraph.config.global_schema import GLOBAL_SCHEMA_NOTE, global_schema_path
+
+    noun = _SCHEMA_SECTIONS[section][1]
+    console.print(f"[green]{verb}[/green] global {noun} {escape(repr(name))}: {escape(str(global_schema_path()))}", soft_wrap=True)
+    console.print(escape(GLOBAL_SCHEMA_NOTE), soft_wrap=True)
+
+
+@contextlib.contextmanager
+def _global_schema_errors():
+    from devgraph.config.project_schema import ProjectSchemaError
+
+    try:
+        yield
+    except ProjectSchemaError as exc:
+        raise _tools_fail(str(exc))
+
+
 @schema_app.command("prune-constraints")
 def config_schema_prune_constraints(
     labels: Optional[list[str]] = typer.Option(None, "--label", help="Only this label (repeatable)."),
@@ -3458,19 +3697,30 @@ def config_schema_prune_constraints(
 def config_schema_list(
     ctx: typer.Context,
     repo: Optional[Path] = typer.Option(None, "--repo", help="Repository root (default: current directory)."),
+    global_: bool = typer.Option(False, "--global", help="List only the built-ins and the global schema store."),
     as_json: bool = typer.Option(False, "--json", help="Output as JSON."),
 ) -> None:
-    """List the effective node types and relationships, marked built-in or project."""
+    """List the effective node types and relationships, marked built-in, global or project."""
+    from devgraph.config.global_schema import load_global_schema, merge_declarations
     from devgraph.config.project_schema import ProjectSchemaError, load_project_schema, resolve_declaration
     from devgraph.config.project_switch import project_config_enabled
     from devgraph.graph.schema import BUILTIN_LABELS, RELATIONSHIP_TYPES
 
-    root = _schema_scope(ctx, repo)
+    if global_ and repo is not None:
+        ctx.fail("use either --global or --repo, not both")
+    root = None if global_ else _schema_scope(ctx, repo)
     try:
-        declaration = load_project_schema(root)
-        effective = resolve_declaration(declaration)
+        global_declaration = load_global_schema()
+        declaration = None if root is None else load_project_schema(root)
+        effective = resolve_declaration(merge_declarations(global_declaration, declaration))
     except ProjectSchemaError as exc:
         raise _tools_fail(str(exc))
+    project_names = set() if declaration is None else (
+        {n.label for n in declaration.node_types} | {r.type for r in declaration.relationships}
+    )
+
+    def entry_origin(name: str) -> str:
+        return "project" if name in project_names or global_declaration is None else "global"
 
     node_types: list[dict[str, Any]] = []
     relationships: list[dict[str, Any]] = []
@@ -3483,7 +3733,7 @@ def config_schema_list(
     node_types += [
         {
             "label": n.label,
-            "origin": "project",
+            "origin": entry_origin(n.label),
             "key": list(n.key),
             "source": n.source.model_dump(mode="json", by_alias=True, exclude_none=True) if n.source else None,
             "color": n.color,
@@ -3493,7 +3743,7 @@ def config_schema_list(
     relationships += [
         {
             "type": r.type, "from": list(r.from_labels), "to": r.to, "provider": r.provider, "field": r.field,
-            "origin": "project", "color": r.color,
+            "origin": entry_origin(r.type), "color": r.color,
         }
         for r in effective.relationships
     ]
@@ -3501,7 +3751,7 @@ def config_schema_list(
     if as_json:
         typer.echo(json.dumps({"node_types": node_types, "relationships": relationships}, indent=2))
         return
-    nodes = Table(title=escape(f"Node types for {root}"))
+    nodes = Table(title=escape(f"Node types for {root}" if root is not None else "Global node types"))
     nodes.add_column("Label", style="cyan")
     nodes.add_column("Origin")
     nodes.add_column("Key")
@@ -3524,7 +3774,7 @@ def config_schema_list(
             escape(f"{row['provider']} ({row['field']})" if row["field"] else row["provider"]), escape(row["color"] or "\u2014")
         )
     console.print(rels)
-    if not project_config_enabled(root):
+    if root is not None and not project_config_enabled(root):
         console.print("Project config is disabled: only the built-in schema is in effect.")
 
 
@@ -3533,10 +3783,21 @@ def config_schema_add(
     ctx: typer.Context,
     source: str = typer.Option(..., "--from", help="YAML or JSON file holding one node type (`label`) or relationship (`type`), or - for stdin."),
     repo: Optional[Path] = typer.Option(None, "--repo", help="Repository root (default: current directory)."),
+    global_: bool = typer.Option(False, "--global", help="Add to the global schema store (every repository; no scripts)."),
 ) -> None:
     """Add one node type or relationship. Fails if the label exists (use `edit`)."""
     from devgraph.config.edits import add_schema_entry, entry_section
 
+    if global_:
+        if repo is not None:
+            ctx.fail("use either --global or --repo, not both")
+        from devgraph.config.global_schema import add_global_entry
+
+        entry = _read_schema_entry(source)
+        with _global_schema_errors():
+            section = add_global_entry(entry)
+        _global_schema_done("Added", section, str(entry[_SCHEMA_SECTIONS[section][0]]))
+        return
     root = _schema_scope(ctx, repo)
     entry = _read_schema_entry(source)
     with _edit_errors(f"devgraph config schema edit {entry.get('label')}"):
@@ -3554,12 +3815,39 @@ def config_schema_edit(
     repo: Optional[Path] = typer.Option(None, "--repo", help="Repository root (default: current directory)."),
     node_type: bool = typer.Option(False, "--node-type", help="NAME is a node type label."),
     relationship: bool = typer.Option(False, "--relationship", help="NAME is a relationship type."),
+    global_: bool = typer.Option(False, "--global", help="Edit an entry of the global schema store."),
 ) -> None:
     """Replace one entry, from a file or in $EDITOR. Nothing is written if the result is unchanged or invalid."""
     from devgraph.config.edits import find_schema_entry, locate_entry, replace_schema_entry
     from devgraph.config.list_edit import dump_entry
     from devgraph.config.project_schema import project_schema_path
 
+    if global_:
+        if repo is not None:
+            ctx.fail("use either --global or --repo, not both")
+        if node_type and relationship:
+            ctx.fail("use either --node-type or --relationship, not both")
+        from devgraph.config.global_schema import global_schema_entry, replace_global_entry
+
+        wanted = "node_types" if node_type else ("relationships" if relationship else None)
+        with _global_schema_errors():
+            section, current = global_schema_entry(name, wanted)
+        if source is not None:
+            entry = _read_schema_entry(source)
+        else:
+            original = dump_entry(current)
+            edited = click.edit(original, extension=".yaml")
+            if edited is None or edited == original:
+                console.print("No changes.")
+                return
+            entry = _parse_tool_text(edited, "edited entry", "one schema entry")
+        if entry == current:
+            console.print("No changes.")
+            return
+        with _global_schema_errors():
+            replace_global_entry(name, entry, section)
+        _global_schema_done("Updated", section, name)
+        return
     root = _schema_scope(ctx, repo)
     path = project_schema_path(root)
     text = _schema_text(path)
@@ -3593,11 +3881,23 @@ def config_schema_delete(
     repo: Optional[Path] = typer.Option(None, "--repo", help="Repository root (default: current directory)."),
     node_type: bool = typer.Option(False, "--node-type", help="NAME is a node type label."),
     relationship: bool = typer.Option(False, "--relationship", help="NAME is a relationship type."),
+    global_: bool = typer.Option(False, "--global", help="Delete an entry of the global schema store."),
 ) -> None:
     """Remove one node type or relationship. Unknown names exit 1."""
     from devgraph.config.edits import delete_schema_entry, locate_entry
     from devgraph.config.project_schema import project_schema_path
 
+    if global_:
+        if repo is not None:
+            ctx.fail("use either --global or --repo, not both")
+        if node_type and relationship:
+            ctx.fail("use either --node-type or --relationship, not both")
+        from devgraph.config.global_schema import delete_global_entry
+
+        with _global_schema_errors():
+            section = delete_global_entry(name, "node_types" if node_type else ("relationships" if relationship else None))
+        _global_schema_done("Deleted", section, name)
+        return
     root = _schema_scope(ctx, repo)
     with _edit_errors():
         section = locate_entry(_schema_text(project_schema_path(root)), name, node_type, relationship)
@@ -3613,11 +3913,27 @@ def config_schema_reset(
     ctx: typer.Context,
     repo: Optional[Path] = typer.Option(None, "--repo", help="Repository root (default: current directory)."),
     yes: bool = typer.Option(False, "--yes", help="Do not ask for confirmation."),
+    global_: bool = typer.Option(False, "--global", help="Delete the global schema store instead."),
 ) -> None:
     """Delete devgraph.schema.yaml, returning the repository to the built-in schema."""
     from devgraph.config.edits import reset_schema
     from devgraph.config.project_schema import project_schema_path
 
+    if global_:
+        if repo is not None:
+            ctx.fail("use either --global or --repo, not both")
+        from devgraph.config.global_schema import GLOBAL_SCHEMA_NOTE, global_schema_path
+
+        path = global_schema_path()
+        if not path.exists():
+            console.print(f"Nothing to reset: {escape(str(path))} does not exist.", soft_wrap=True)
+            return
+        if not yes:
+            typer.confirm(f"Delete {path}, removing every global node type and relationship?", abort=True)
+        path.unlink()
+        console.print(f"[green]Reset[/green] {escape(str(path))}", soft_wrap=True)
+        console.print(escape(GLOBAL_SCHEMA_NOTE), soft_wrap=True)
+        return
     root = _schema_scope(ctx, repo)
     path = project_schema_path(root)
     if not os.path.lexists(path):

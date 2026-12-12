@@ -24,6 +24,7 @@ from neo4j.exceptions import Neo4jError, ServiceUnavailable, SessionExpired, Tra
 from neo4j.graph import Node, Relationship
 
 from devgraph.graph.schema import (
+    BUILTIN_EXTRACTOR_PREFIX,
     CLAIMED_LABELS,
     DATASTORE_LABELS,
     FILE_LABELS,
@@ -35,6 +36,8 @@ from devgraph.graph.schema import (
     RELATIONSHIP_TYPES,
     RESERVED_NODE_PROPERTIES,
     SOURCE_FILE_LABELS,
+    SCHEMA_VERSION,
+    builtin_extractor,
     constraint_statements,
     lookup_index_statements,
     pin_kind,
@@ -169,7 +172,7 @@ def _recorded_claims(tx, repo_id: str, file_name: str, code: bool = False) -> li
 # properties the claim changed. These properties are never part of a claim:
 # the identity, the bookkeeping itself, and what other passes write.
 _UNCLAIMED_PROPERTIES = frozenset({
-    "repo_id", "name", "file", "source_file", "sources", "claims", "extractor",
+    "repo_id", "name", "file", "source_file", "sources", "claims", "extractor", "schema_version",
     "created_at", "last_modified_at", "last_modified_by",
 })
 
@@ -247,11 +250,13 @@ def _claim_nodes_tx(tx, label: str, rows: list[dict[str, Any]]) -> None:
         by_key[(record["repo_id"], record["name"])].append(record["id"])
     for row in rows:
         written = {key: value for key, value in row["properties"].items() if value is not None}
+        # The fixed metadata (`_stamped`) is the node's, not any one claim's.
+        fixed = {key: written.pop(key) for key in ("extractor", "schema_version") if key in written}
         for node_id in by_key[(row["repo_id"], row["name"])]:
             claims = _claims_of(current[node_id])
             before = _attribution(claims)
             claims[written["source"]] = written
-            current[node_id] = _reattributed(current[node_id], claims, before)
+            current[node_id] = {**_reattributed(current[node_id], claims, before), **fixed}
     tx.run(
         _WRITE_CHANGES_CYPHER,
         rows=[{"id": node_id, "changes": _changes(read[node_id], props)} for node_id, props in current.items()],
@@ -1035,7 +1040,22 @@ def _group_rels_by_triple(
     return {key: list(rows.values()) for key, rows in groups.items()}
 
 
+#: Whether node `n` was written by a schema provider, or by a built-in extractor (see `_stamped`).
+_PROVIDER_NODE = f"(n.extractor IS NOT NULL AND NOT n.extractor STARTS WITH '{BUILTIN_EXTRACTOR_PREFIX}')"
+_BUILTIN_NODE = f"(n.extractor IS NULL OR n.extractor STARTS WITH '{BUILTIN_EXTRACTOR_PREFIX}')"
+
+
+def _stamped(node: dict[str, Any]) -> dict[str, Any]:
+    """The node with its fixed metadata: `extractor` (a built-in's, unless a provider set its own) and `schema_version`."""
+    properties = dict(node.get("properties") or {})
+    if "extractor" not in properties:
+        properties["extractor"] = builtin_extractor(node["label"], node["name"], properties)
+    properties["schema_version"] = SCHEMA_VERSION
+    return {**node, "properties": properties}
+
+
 def _upsert_nodes_tx(tx, nodes: list[dict[str, Any]]) -> None:
+    nodes = [_stamped(node) for node in nodes]
     for (label, file_scoped), rows in _group_nodes_by_label(nodes).items():
         merge_key = (
             "{repo_id: row.repo_id, name: row.name, file: row.file, owner: row.owner}"
@@ -1529,10 +1549,12 @@ class GraphEngine:
             _run(
                 session,
                 "MERGE (r:Repository {repo_id: $repo_id}) "
-                "SET r.name = $name, r.path = $path",
+                "SET r.name = $name, r.path = $path, r.extractor = $extractor, r.schema_version = $version",
                 repo_id=repo_id,
                 name=name,
                 path=path,
+                extractor=builtin_extractor("Repository", name, {}),
+                version=SCHEMA_VERSION,
             )
 
     def upsert_node(
@@ -2174,7 +2196,7 @@ class GraphEngine:
             result = _run_records(
                 session,
                 _union(_CLAIMED_BRANCHES)
-                + "WITH n WHERE n.file IS NULL AND n.source_file IS NULL AND n.extractor IS NULL "
+                + "WITH n WHERE n.file IS NULL AND n.source_file IS NULL AND " + _BUILTIN_NODE + " "
                 "  AND (n.sources IS NOT NULL OR n.source IS NOT NULL) "
                 "UNWIND coalesce(n.sources, [n.source]) AS source "
                 "RETURN DISTINCT source",
@@ -2462,7 +2484,7 @@ class GraphEngine:
             _owned_branches("IN $files")
             + _CLAIMED_BRANCHES
             + [
-                f"MATCH (n:{label}) WHERE n.repo_id = $repo_id AND n.extractor IS NOT NULL "
+                f"MATCH (n:{label}) WHERE n.repo_id = $repo_id AND {_PROVIDER_NODE} "
                 "AND n.path IN $files RETURN n"
                 for label in self._schema_labels(repo_id)
             ]
@@ -2473,7 +2495,7 @@ class GraphEngine:
                 candidates
                 + "WITH n, (n.source_file IN $files OR n.file IN $files "
                 "   OR (n:Module AND n.name IN $files) "
-                "   OR (n.extractor IS NOT NULL AND n.path IN $files)) AS owned, "
+                "   OR (" + _PROVIDER_NODE + " AND n.path IN $files)) AS owned, "
                 "   any(s IN coalesce(n.sources, []) WHERE s IN $files) AS claimed "
                 "WHERE owned OR claimed "
                 "RETURN DISTINCT labels(n)[0] AS label, n.name AS name, owned, claimed, "

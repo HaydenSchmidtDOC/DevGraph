@@ -80,6 +80,7 @@ SAFE_EXPRESSIONS = {
     "lifecycle.TRAY_START_TIMEOUT_S", "timeout_s", "elapsed", "waited", "restore_note", "CLAUDE_MCP_SCOPE",
     "subject", "detail", "state",  # escaped when assigned
     "_rescan_hint(repo)",  # fixed text
+    "_script_line(status)",  # escapes the path, names and detail it builds from
     "active_str", "watch_str", "*row",  # row: escaped when built
     "SCHEMA_FILENAME", "TOOLS_FILENAME", "_GLOBAL_TOOLS_NOTE", "obj.kind", "sys.version.split()[0]",
     "' '.join(MCP_SERVER_ARGS)", "finding['status']", "row['origin']",

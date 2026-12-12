@@ -26,7 +26,9 @@ a human copy-pasting a doc into another repo's CLAUDE.md/AGENTS.md:
 
 Built-in tools take an optional `repo_id`. Omitted, it defaults to this
 session's repository (`DEVGRAPH_MCP_REPO`, else the working directory; see
-`resolve_session_repo`), which the `instructions` name; a defaulted dict
+`resolve_session_repo`; else the one repository the client's roots name, asked
+once after `initialized`, see `tool_reload.ask_roots_once`), which the
+`instructions` name when known at startup; a defaulted dict
 response carries `repo_id` and a notice. With no session repository the call
 errors and lists the registered repositories rather than picking one.
 
@@ -391,7 +393,7 @@ def _with_shadow_notices(fn: Callable[..., Any], shadowed: Callable[[], dict[str
     return wrapper
 
 
-_SESSION_SOURCES = {"env": SESSION_REPO_ENV, "cwd": "the server's working directory"}
+_SESSION_SOURCES = {"env": SESSION_REPO_ENV, "cwd": "the server's working directory", "roots": "the client's roots"}
 
 
 def _active_listing(active_repos: list[Any]) -> str:
@@ -424,8 +426,7 @@ def _removed_session_error(repo_id: str, active_repos: list[Any]) -> ToolError:
 
 def _with_repo_default(
     fn: Callable[..., Any],
-    session_repo: Any | None,
-    session_source: str,
+    session: Callable[[], tuple[Any | None, str]],
     registry: Any,
     unscoped_error: Callable[[list[Any]], Exception],
 ) -> Callable[..., Any]:
@@ -438,7 +439,8 @@ def _with_repo_default(
     An explicit `repo_id` (anything but None) must be registered (else the ToolError
     "no such repo_id"); `fn` is then called untouched and its result returned as is.
     Omitted or None: one `list_repos(active_only=True)` read; if the session repository is in
-    it, `fn` runs against it and a dict result gains `repo_id` and a notice. With no session
+    it, `fn` runs against it (`session()` gives the session repository and how it was chosen,
+    read per call since a session without one may later be pinned from the client's roots) and a dict result gains `repo_id` and a notice. With no session
     repository `unscoped_error(active_repos)` is raised, and with one no longer active
     `_removed_session_error`; either way `fn` never runs.
     """
@@ -458,6 +460,7 @@ def _with_repo_default(
             devgraph_tools._registered(registry, kwargs["repo_id"])
             return fn(**kwargs)
         active = registry.list_repos(active_only=True)
+        session_repo, session_source = session()
         if session_repo is None:
             raise unscoped_error(active)
         repo_id = session_repo.repo_id
@@ -522,8 +525,9 @@ def build_server(
     is opened from settings so existing single-argument callers keep working.
 
     `session_repo` is the registered repository this session serves
-    `devgraph.tools.yaml` tools for (None serves none); `session_source` says
-    how it was chosen ("env", "cwd" or "none") and is reported by the
+    `devgraph.tools.yaml` tools for (None serves none until `run_stdio` pins one
+    from the client's roots); `session_source` says how it was chosen ("env",
+    "cwd" or "none"; "roots" once pinned) and is reported by the
     `devgraph://project-tools` resource. `session_pinned` is the raw
     DEVGRAPH_MCP_REPO value, used only in the unmatched-value notice and the
     no-session error.
@@ -590,6 +594,11 @@ def build_server(
             f"the server's working directory is not inside a registered repository and {SESSION_REPO_ENV} is unset"
         )
 
+    def session() -> tuple[Any | None, str]:
+        # The tool plane (assigned below) holds the scope, which `pin` may set later.
+        plane = server.devgraph_tool_plane  # type: ignore[attr-defined]
+        return plane.repo, plane.status.source
+
     def unscoped_error(active_repos: list[Any]) -> ToolError:
         return _unscoped_error(no_session_reason, active_repos)
 
@@ -602,7 +611,7 @@ def build_server(
                     _with_schema(
                         _with_shadow_notices(
                             _with_cross_repo_gate(
-                                _with_repo_default(fn, session_repo, session_source, registry, unscoped_error),
+                                _with_repo_default(fn, session, registry, unscoped_error),
                                 settings.allow_cross_repo,
                                 registry,
                             ),
@@ -1214,7 +1223,7 @@ def main() -> None:
             session_pinned=os.environ.get(SESSION_REPO_ENV),
             provision_schema=provision_schema,
         )
-        anyio.run(run_stdio, server)
+        anyio.run(functools.partial(run_stdio, registry=registry), server)
     finally:
         engine.close()
         registry.close()

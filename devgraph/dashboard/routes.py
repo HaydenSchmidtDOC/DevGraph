@@ -634,11 +634,17 @@ def build_router(
 
         Only the driver's own errors are tolerated: the applied state is then
         `unknown`, while what the file alone decides (invalid) still shows.
+        Carries the script failures the last index recorded (`script_failures`).
         """
         from neo4j.exceptions import DriverError, Neo4jError
 
         try:
-            return _repo_schema(record)
+            info = _repo_schema(record)
+            rows = engine.run_cypher(
+                "MATCH (r:Repository {repo_id: $repo_id}) RETURN coalesce(r.script_failures, []) AS f",
+                {"repo_id": record.repo_id},
+            )
+            return {**info, "script_failures": rows[0]["f"] if rows else []}
         except (DriverError, Neo4jError) as exc:
             logger.debug("schema state of %s unavailable: %s", record.repo_id, exc)
         try:
