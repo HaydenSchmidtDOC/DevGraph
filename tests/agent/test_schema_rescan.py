@@ -417,3 +417,69 @@ def test_a_rescan_of_a_repo_removed_while_it_waited_on_the_batch_lock_never_star
     sched.run_once()
     assert sched.run_once() == []
     assert state["scans"] == [] and registry.marked == []
+
+
+def test_global_schema_edit_waits_quiet_period_per_repo(monkeypatch, tmp_path):
+    """An edit to global-schema.json changes every repository's schema hash, and
+    each repository still waits out its own quiet period before its one rescan."""
+    from devgraph.config import global_schema
+    from devgraph.config.project_schema import schema_file_hash
+
+    state = setup(monkeypatch, tmp_path)
+    store = {"bytes": b'{"version": 1}'}
+    monkeypatch.setattr(global_schema, "global_schema_bytes", lambda path=None: store["bytes"])
+    monkeypatch.setattr(schema_rescan, "schema_file_hash", schema_file_hash)
+    monkeypatch.setattr(schema_rescan, "schema_pending", lambda e, r, p: r not in state["scans"])
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    clock = Clock()
+    sched = SchemaRescanScheduler(None, Registry([Repo("a", a), Repo("b", b)]), clock=clock)
+    sched.run_once()                        # both pending: quiet periods start
+    clock.now += 200
+    store["bytes"] = b'{"version": 1, "node_types": []}'
+    assert sched.run_once() == []           # the global edit restarts both
+    clock.now += 299
+    assert sched.run_once() == [] and state["scans"] == []
+    clock.now += 2
+    assert sorted(sched.run_once()) == ["a", "b"]
+    assert sorted(state["scans"]) == ["a", "b"]
+    clock.now += 1000
+    assert sched.run_once() == []           # applied: one rescan each
+
+
+def test_rescan_now_bypasses_quiet_period(monkeypatch, tmp_path):
+    """`devgraph rescan --now` runs the full rescan while the agent's quiet
+    period is still pending; the agent then has nothing left to apply."""
+    from typer.testing import CliRunner
+
+    from devgraph.cli import main as cli_main
+
+    state = setup(monkeypatch, tmp_path)
+    clock, registry = Clock(), Registry([Repo("r", tmp_path)])
+    registry.close = lambda: None
+    sched = SchemaRescanScheduler(None, registry, clock=clock)
+    assert sched.run_once() == []           # quiet period started
+    clock.now += 10
+
+    class Engine:
+        def upsert_repository(self, *a):
+            pass
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(cli_main, "_get_registry", lambda: registry)
+    monkeypatch.setattr(cli_main, "check_repo_root", lambda p: None)
+    monkeypatch.setattr(cli_main, "GraphEngine", lambda *a, **k: Engine())
+    monkeypatch.setattr(cli_main, "_refuse_foreign_graph_data", lambda e, r: None)
+    monkeypatch.setattr(cli_main, "provision_repository_schema", lambda e, p: None)
+    monkeypatch.setattr(cli_main, "full_scan_elsewhere", lambda e, r: None)
+    monkeypatch.setattr(cli_main, "full_scan", lambda e, r, p, **kw: schema_rescan.full_scan(e, r, p))
+    monkeypatch.setattr(
+        cli_main, "sync_git_history", lambda *a, **k: {"commits_indexed": 0, "commits_deleted": 0}
+    )
+    result = CliRunner().invoke(cli_main.app, ["rescan", "r", "--now"])
+    assert result.exit_code == 0, result.output
+    assert state["scans"] == ["r"] and registry.marked == ["r"]   # ran 10 s into the quiet period
+    clock.now += 1000
+    assert sched.run_once() == [] and state["scans"] == ["r"]     # nothing left pending
