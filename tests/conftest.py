@@ -182,6 +182,14 @@ def _isolate_global_tools_store(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_global_schema_store(tmp_path, monkeypatch):
+    """One global schema store per test: an entry a test adds never reaches the next."""
+    from devgraph.config import global_schema
+
+    monkeypatch.setattr(global_schema, "global_schema_path", lambda: tmp_path / "no-global" / global_schema.GLOBAL_SCHEMA_FILENAME)
+
+
+@pytest.fixture(autouse=True)
 def _wide_cli_console(monkeypatch):
     """Keep Rich output from wrapping at the terminal width (e.g. long tmp paths)."""
     monkeypatch.setenv("COLUMNS", "1000")

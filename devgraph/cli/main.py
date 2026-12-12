@@ -3129,8 +3129,8 @@ def config_scripts_trust(
                 raise typer.Exit(code=1)
             return
         for status in chosen:
-            console.print(f"\n[cyan]{escape(status.path)}[/cyan] ({escape(', '.join(status.used_by))}), {status.state}")
-            console.print(f"sha256: {status.sha256}")
+            console.print(f"\n[cyan]{escape(status.path)}[/cyan] ({escape(', '.join(status.used_by))}), {escape(status.state)}")
+            console.print(f"sha256: {escape(status.sha256)}")
             console.print(escape((status.source or "").rstrip()), highlight=False, soft_wrap=True)
         console.print(
             "\nA trusted script runs in the devgraph-sandbox container on every index of the files it names. "
@@ -3332,7 +3332,7 @@ def config_tools_list(
         origin = row["origin"] + (" (locked)" if row["locked"] else "")
         if row.get("ignored"):
             origin += f" — ignored: {row['ignored']}"
-        table.add_row(escape(row["name"]), origin, row.get("kind", "\u2014"))
+        table.add_row(escape(row["name"]), origin, escape(row.get("kind", "\u2014")))
     console.print(table)
     if not serves:  # unregistered or disabled; or the global note for --global
         console.print(escape(_tools_scope_note(root)), soft_wrap=True)
