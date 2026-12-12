@@ -88,3 +88,40 @@ def test_git_changes_are_read_from_a_real_repository(tmp_path):
     changes = list(git_provider.iter_git_changes(tmp_path))
     assert [(c.change_id, c.paths) for c in changes] == [(second, ("a.py",)), (first, ("a.py", "b.py"))]
     assert changes[0].author == "Test"
+
+
+def _tfvc_workspace(tmp_path, monkeypatch):
+    """A local TFVC workspace (issue #59) whose fake tf has three changesets."""
+    from tests.source_control.fake_tf import FakeChangeset, FakeTf
+
+    (tmp_path / "$tf").mkdir()
+    tf = FakeTf(changesets=[
+        FakeChangeset(1, "Bo", "2024-01-02T10:00:00", "first", [("add", "a.py"), ("add", "b.py")]),
+        FakeChangeset(2, "Ann", "2024-02-03T11:30:00", "second", [("edit", "a.py"), ("edit", "b.py")]),
+        FakeChangeset(3, "Ann", "2024-03-04T12:45:00", "third", [("edit", "a.py"), ("add", "$/Elsewhere/x.py")]),
+    ]).install(monkeypatch)
+    return tf
+
+
+def test_tfvc_changesets_feed_the_change_stream(tmp_path, monkeypatch):
+    _tfvc_workspace(tmp_path, monkeypatch)
+    changes = list(git_provider.iter_changes(tmp_path))
+    assert [(c.change_id, c.author, c.paths) for c in changes] == [
+        ("C3", "Ann", ("a.py",)), ("C2", "Ann", ("a.py", "b.py")), ("C1", "Bo", ("a.py", "b.py"))]
+    assert changes[0].timestamp > changes[1].timestamp > changes[2].timestamp
+    assert [c.change_id for c in git_provider.iter_changes(tmp_path, max_count=2)] == ["C3", "C2"]
+
+
+def test_git_relationships_built_from_tfvc_history(tmp_path, monkeypatch):
+    _tfvc_workspace(tmp_path, monkeypatch)
+    engine = _Engine()
+    git_provider.sync(engine, "r", tmp_path, _effective(), {"a.py", "b.py"})
+    co = [(e["from_name"], e["to_name"], e["properties"]["count"]) for e in engine.written if e["rel_type"] == "CO_CHANGED"]
+    by = sorted((e["from_name"], e["to_name"]) for e in engine.written if e["rel_type"] == "CHANGED_BY")
+    assert co == [("a.py", "b.py", 2)]
+    assert by == [("a.py", "C1"), ("a.py", "C2"), ("a.py", "C3"), ("b.py", "C1"), ("b.py", "C2")]
+
+
+def test_tf_failure_gives_no_changes(tmp_path, monkeypatch):
+    _tfvc_workspace(tmp_path, monkeypatch).fail = "TF30063: You are not authorized"
+    assert list(git_provider.iter_changes(tmp_path)) == []

@@ -451,6 +451,9 @@ def sync_tfvc_history(
         return {"mode": "stopped", "commits_indexed": 0, "commits_deleted": 0}
     _stamp_history_format(engine, repo_id)
     registry.set_last_indexed_commit(repo_id, f"C{latest}")
+    from devgraph.indexer.dispatch import sync_git_provider
+
+    sync_git_provider(engine, repo_id, root)  # the schema's git relationships follow history
     return {"mode": mode, "commits_indexed": len(result.commits), "commits_deleted": deleted}
 
 

@@ -78,3 +78,29 @@ def test_tfvc_incremental_batch_equals_full_scan(engine, tmp_path, monkeypatch):
             engine.delete_repository(repo_id)
         ws.registry.close()
         fresh.registry.close()
+
+
+_GIT_SCHEMA = """version: 1
+node_types:
+  - {label: File, key: [path], metadata: [{name: path}], source: {provider: filesystem, kind: file}}
+relationships:
+  - {type: CHANGED_BY, provider: git, from: File, to: Commit, git: {kind: modified_by}}
+"""
+
+
+def test_tfvc_history_sync_builds_schema_git_relationships(engine, tmp_path, monkeypatch):
+    """A schema's `provider: git` relationships follow a TFVC workspace's changesets."""
+    ws = make_workspace(tmp_path, monkeypatch, engine, name="schema")
+    try:
+        (ws.root / "devgraph.schema.yaml").write_text(_GIT_SCHEMA, encoding="utf-8")
+        full_scan(engine, ws.repo_id, ws.root)
+        sync_history(engine, ws.registry, ws.repo_id)
+        rows = engine.run_cypher(
+            "MATCH (f:File {repo_id: $repo_id})-[:CHANGED_BY]->(c:Commit {repo_id: $repo_id}) "
+            "WHERE f.path = 'app/store.py' RETURN c.name AS name ORDER BY name",
+            {"repo_id": ws.repo_id},
+        )
+        assert [r["name"] for r in rows] == ["C1", "C2"]
+    finally:
+        engine.delete_repository(ws.repo_id)
+        ws.registry.close()
