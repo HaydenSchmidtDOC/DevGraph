@@ -4265,7 +4265,8 @@ const CONFIG_FORM_CHECKS = {
   relationship: { type: configFormLine, from: configFormLabels, to: configFormLine,
     provider: v => CONFIG_FORM_FIELDS.relationship_providers.includes(v), custom: v => v === null || configIsMap(v),
     field: v => v === null || configFormLine(v), color: v => v === null || configFormLine(v) },
-  custom: { name: configFormLine, params: v => configIsMap(v) && !Object.keys(v).length },
+  /* a parameter value: text, or a whole number or boolean (kept as written while its text is untouched) */
+  custom: { name: configFormLine, params: v => configIsMap(v) && Object.values(v).every(configFormOperand) },
 };
 /* `from` as the form shows it: a string, or a list joined with ", " */
 const configFormFromText = v => typeof v === "string" ? v : v.join(", ");
@@ -4327,6 +4328,8 @@ function configFormFromEntry(section, entry) {
     return { ok: true, form: {
       type: t(entry.type), from: "from" in entry ? configFormFromText(entry.from) : "", to: t(entry.to),
       provider: entry.provider || "builtin", custom: t(configIsMap(entry.custom) ? entry.custom.name : null), field: t(entry.field),
+      params: Object.entries(configIsMap(entry.custom) && configIsMap(entry.custom.params) ? entry.custom.params : {})
+        .map(([name, value]) => ({ name, value: t(value), open: { value } })),
       color: t(entry.color), open: entry } };
   }
   if (section === "tools") {
@@ -4434,12 +4437,16 @@ function configEntryFromForm(section, form, order) {
        away and back keeps it; an opened `custom: null` stays unless the form
        ends with a name under the custom provider */
     const block = configIsMap(open.custom) ? open.custom : null;
-    const named = form.provider === "custom" && form.custom !== "";
+    const params = (form.params || []).filter(p => p.name !== "");
+    const named = form.provider === "custom" && (form.custom !== "" || params.length > 0);
     if ("custom" in open && open.custom === null && !named) vals.custom = null;
     else if (form.provider === "custom" && (block || named)) {
       const c = {};
       configFormPut(c, block || {}, "name", form.custom, id);
-      if (block && "params" in block) c.params = block.params;
+      /* a value whose text is untouched keeps its opened type; an edited one is text */
+      if (params.length || (block && "params" in block)) {
+        c.params = Object.fromEntries(params.map(p => [p.name, p.open && "value" in p.open && configFormText(p.open.value) === p.value ? p.open.value : p.value]));
+      }
       vals.custom = configFormOrdered(c, Object.keys(block || {}), CONFIG_FORM_FIELDS.custom);
     }
     /* the front-matter field likewise: written only for the docs provider */
@@ -4629,7 +4636,11 @@ function configFormHints(section, form, ctx) {
         hint("provider", "The builtin provider reuses one of DevGraph's relationship types; pick Custom, Filesystem or Markdown front matter to declare a new one.");
       } else if (form.provider !== "builtin" && builtin) hint("provider", "`" + form.type + "` is built in: use the builtin provider to reuse it.");
     }
-    if (form.provider === "custom") nameHint("custom", form.custom, L.PROPERTY_NAME_PATTERN, "A custom provider name");
+    if (form.provider === "custom") {
+      nameHint("custom", form.custom, L.PROPERTY_NAME_PATTERN, "A custom provider name");
+      form.params.forEach((p, i) => nameHint("params." + i + ".name", p.name, L.PROPERTY_NAME_PATTERN, "A parameter name"));
+      dupes(form.params, "params.", "parameter");
+    }
     if (form.provider === "docs" && !form.field) hint("field", "Name the front-matter key whose value names the target, for example service.");
     else if (form.provider === "docs" && [...form.field].length > L.MAX_FRONT_MATTER_KEY_LENGTH) {
       hint("field", "A front-matter key is at most " + L.MAX_FRONT_MATTER_KEY_LENGTH + " characters.");
@@ -5056,6 +5067,10 @@ function renderConfigForm(edit) {
       if (f.provider === "custom") {
         configFormField(holder, "custom", "Custom provider name", configFormText_("input", f.custom, v => { f.custom = v; }),
           "Without a script this is recorded as data. To run a script, add script and paths in YAML.");
+        holder.appendChild(rows("Parameters", f.params, "parameter", "Add parameter", () => ({ name: "", value: "", open: {} }), (set, p, path) => {
+          text(set, path + "name", "Name", "name", p, "Lowercase letters, digits and underscores, starting with a letter.");
+          text(set, path + "value", "Value", "value", p, "Written as text; an untouched number or true/false stays as it was. The script reads it from ctx.params.");
+        }, "params."));
       } else if (f.provider === "docs") {
         configFormField(holder, "field", "Front-matter key", configFormText_("input", f.field, v => { f.field = v; }),
           "The name before the colon at the top of each file whose value names the target, for example service.");
