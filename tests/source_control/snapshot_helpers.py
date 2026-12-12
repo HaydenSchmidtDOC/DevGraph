@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -50,8 +49,17 @@ HISTORY = (
 
 def build_tree(root: Path) -> None:
     """The working tree at its first change: the TypeScript call-graph fixture under `web/`
-    plus a small Python package, a compose file and a README."""
-    shutil.copytree(FIXTURES / "callgraph" / "ts", root / "web", ignore=shutil.ignore_patterns("expected.json"))
+    plus a small Python package, a compose file and a README.
+
+    The fixture is copied with LF line endings whatever the checkout has
+    (a Windows checkout gets CRLF): the bytes decide the commit SHAs and the
+    tsconfig fingerprint, so the tree must be the same on every OS."""
+    source = FIXTURES / "callgraph" / "ts"
+    for path in sorted(source.rglob("*")):
+        if path.is_file() and path.name != "expected.json":
+            target = root / "web" / path.relative_to(source)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
     for rel, text in _EXTRA_FILES.items():
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -158,4 +166,21 @@ def check_snapshot(name: str, actual: dict) -> None:
         path.write_text(text, encoding="utf-8", newline="\n")
         return
     expected = json.loads(path.read_text(encoding="utf-8"))
-    assert json.loads(text) == expected, f"graph differs from snapshot {path.name}"
+    actual = json.loads(text)
+    assert actual == expected, f"graph differs from snapshot {path.name}:\n" + "\n".join(snapshot_diff(expected, actual))
+
+
+def snapshot_diff(expected: dict, actual: dict, limit: int = 20) -> list[str]:
+    """The first differences between two `graph_snapshot`s, readable: counts,
+    then rows only in one of them (each node and edge row is its identity
+    plus its properties, so a changed property shows as a -/+ pair)."""
+    lines = []
+    for key in ("node_counts", "relationship_counts"):
+        if expected.get(key) != actual.get(key):
+            lines.append(f"{key}: expected {expected.get(key)}, got {actual.get(key)}")
+    for key in ("nodes", "relationships"):
+        want = {_key(r) for r in expected.get(key, [])}
+        got = {_key(r) for r in actual.get(key, [])}
+        lines += [f"- {key[:-1]} {row}" for row in sorted(want - got)[:limit]]
+        lines += [f"+ {key[:-1]} {row}" for row in sorted(got - want)[:limit]]
+    return lines[:limit * 2] or ["(no difference in counts or rows; key order or types differ)"]
