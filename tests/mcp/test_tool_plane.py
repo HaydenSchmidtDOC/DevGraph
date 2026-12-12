@@ -172,6 +172,25 @@ def test_a_caller_cannot_override_repo_id(tmp_path, monkeypatch):
         assert params["repo_id"] == "demo"
 
 
+def test_project_tools_unreachable_from_session_pinned_to_other_repo(tmp_path, monkeypatch):
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / TOOLS_FILENAME).write_text(textwrap.dedent(TOOLS).replace("list_folder", "other_tool"))
+    engine = Engine()
+    monkeypatch.setattr(mcp_server, "get_settings", lambda: Settings(registry_db_path=tmp_path / "r.sqlite3"))
+    demo = tmp_path / "demo"
+    demo.mkdir()
+    (demo / TOOLS_FILENAME).write_text(textwrap.dedent(TOOLS))
+    records = [Repo("other", other), Repo("demo", demo)]
+    server = mcp_server.build_server(engine, Registry(records), session_repo=records[1], session_source="env")
+    assert "other_tool" not in tool_names(server) and "list_folder" in tool_names(server)
+    with pytest.raises(Exception):
+        asyncio.run(server.call_tool("other_tool", {"folder": "x"}))
+    assert engine.calls == []
+    asyncio.run(server.call_tool("list_folder", {"folder": "x"}))
+    assert [params["repo_id"] for _, params, _, _ in engine.calls] == ["demo"]
+
+
 def test_a_builtin_name_is_not_taken_over(tmp_path, monkeypatch):
     server, _ = build(tmp_path, monkeypatch, Engine())
     status = json.loads(asyncio.run(server.read_resource("devgraph://project-tools"))[0].content)

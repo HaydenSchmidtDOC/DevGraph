@@ -1,8 +1,9 @@
 """Serving a repository's `devgraph.tools.yaml` tools, and the user's global tools, over MCP.
 
 The session's repository is resolved once at startup (see
-`resolve_session_repo`) and never changes, so a session pinned to one
-repository can't reach another's tools. Each valid tool becomes an MCP tool
+`resolve_session_repo`) or, failing that, once from the client's roots (see
+`repo_from_roots`, `ProjectToolPlane.pin`), and then never changes, so a
+session pinned to one repository can't reach another's tools. Each valid tool becomes an MCP tool
 with a typed input schema; a call injects the session's `repo_id` and runs
 read-only, bounded by the tool's timeout and row cap
 (`GraphEngine.run_read_cypher`). Global tools (`global-tools.json`) are served
@@ -95,6 +96,24 @@ def resolve_session_repo(registry: Any, env: Mapping[str, str], cwd: Path) -> tu
         return by_id, "env"
     match = _deepest_containing(repos, cwd)
     return (match, "cwd") if match is not None else (None, "none")
+
+
+def repo_from_roots(registry: Any, uris: list[str]) -> Any | None:
+    """The one active registered repository the client's `file://` roots lie in (the deepest each), else None.
+
+    Roots inside no registered repository are ignored; roots in two or more repositories pick none.
+    """
+    repos = registry.list_repos(active_only=True)
+    found: dict[str, Any] = {}
+    for uri in uris:
+        try:
+            path = Path.from_uri(uri)
+        except ValueError:  # not an absolute file:// URI
+            continue
+        repo = _deepest_containing(repos, path)
+        if repo is not None:
+            found[repo.repo_id] = repo
+    return next(iter(found.values())) if len(found) == 1 else None
 
 
 def _inactive_match(registry: Any | None, pinned: str) -> Any | None:
@@ -701,11 +720,15 @@ def tools_fingerprint(repo_path: Path | str) -> bytes | str | UntrustedTools:
     return data if state == "trusted" else UntrustedTools(state, data)
 
 
+_UNREAD = object()  # a fingerprint no file has
+
+
 class ProjectToolPlane:
     """The session's served project and global tools, reloadable when either file changes.
 
-    The scope (`repo`) never changes; only the project tools file and the global
-    store are re-read, under the same rules as at startup.
+    The scope (`repo`) is set at most once: at startup, or by `pin` for a session
+    that started without one. Only the project tools file and the global store are
+    re-read, under the same rules as at startup.
     """
 
     def __init__(self, server: Any, engine: Any, repo: Any | None, status: ToolPlaneStatus, *,
@@ -768,6 +791,16 @@ class ProjectToolPlane:
             logger.warning("reloaded the tools for repository %r with problems: %s",
                            self.repo.repo_id, self.status.notices[0])
         return self._resolved() != before
+
+    def pin(self, repo: Any, source: str = "roots") -> bool:
+        """Scope a session that has no repository to `repo` and serve its tools. False if already scoped."""
+        if self.repo is not None:
+            return False
+        self.repo = repo
+        self.status.repo_id, self.status.source = repo.repo_id, source
+        self._fingerprint = self._global_fingerprint = _UNREAD  # so the reload below reads both files
+        self.reload_if_changed()
+        return True
 
     def _adopt(self, new: ToolPlaneStatus) -> None:
         """Make `new` the session's status, in place (the status resource holds this object)."""

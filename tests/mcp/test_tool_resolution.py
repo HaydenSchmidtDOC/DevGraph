@@ -254,6 +254,17 @@ def test_a_builtin_shadowed_by_a_global_tool_says_so_in_its_response(tmp_path, m
     assert [n for n in status(server)["notices"] if "shadows" in n] == [GLOBAL_SHADOW_NOTICE, PROJECT_SHADOW_NOTICE]
 
 
+def test_override_and_locked_shadow_both_emit_notices(tmp_path, monkeypatch):
+    store(tmp_path, monkeypatch, [G_LIST])
+    both = PROJECT + textwrap.indent(textwrap.dedent(SHADOW_PROJECT).split("tools:\n", 1)[1], "    ")
+    server, _ = build(tmp_path, monkeypatch, project=both)
+    current = status(server)
+    assert current["origins"] == {"list_files": "project (overrides global)"}
+    assert PROJECT_SHADOW_NOTICE in current["notices"]
+    assert call(server, "list_files")["notices"] == ["resolved: project override of global tool 'list_files'"]
+    assert search(server)["notices"] == [PROJECT_SHADOW_NOTICE]
+
+
 def test_an_invalid_save_keeps_the_shadow_notice(tmp_path, monkeypatch):
     server, repo = build(tmp_path, monkeypatch, project=SHADOW_PROJECT)
     (repo / TOOLS_FILENAME).write_text("version: 1\ntools: [oops\n")
