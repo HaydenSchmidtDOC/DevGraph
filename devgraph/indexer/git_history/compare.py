@@ -357,12 +357,16 @@ class _Detail:
     def _size(self, blob: git.Blob) -> int:
         try:
             return blob.size  # cat-file --batch-check: the data is not read
+        except CompareError:
+            raise  # a provider's own message (TFVC: tf could not read ...)
         except (BadName, BadObject, ValueError) as exc:
             raise CompareError(self.missing) from exc
 
     def _data(self, blob: git.Blob) -> bytes:
         try:
             return blob.data_stream.read()
+        except CompareError:
+            raise  # a provider's own message (TFVC: tf could not read ...)
         except (BadName, BadObject, ValueError) as exc:
             raise CompareError(self.missing) from exc
 
