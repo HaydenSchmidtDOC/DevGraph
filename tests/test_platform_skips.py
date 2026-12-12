@@ -51,6 +51,8 @@ ALLOWED = {
     ("agent/test_tray_pid_identity.py", "the command line is not read on Windows"): 3,
     # Real sockets, the kernel's file events and the desktop's tray backend.
     ("agent/test_dashboard_port.py", "the real socket option exists only on Windows"): 1,
+    # The real .NET date parser behind tf.exe (the parse itself is simulated elsewhere).
+    ("source_control/test_tfvc_parse.py", "tf.exe's dates are read by .NET on Windows only"): 1,
     ("watcher/test_watcher_inotify.py", "inotify is Linux-only"): 1,
     ("watcher/test_watcher_reconcile.py", "the root watch is Linux-only"): 1,
     ("agent/test_tray_startup.py", "X11 display handling is Linux-only"): 2,
