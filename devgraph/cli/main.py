@@ -111,17 +111,25 @@ def _neo4j_problem(exc: Exception, settings) -> str:
 @app.command()
 @app.command(name="register")
 def add(
-    path: str = typer.Argument(".", help="Path to a git repository (defaults to the current directory)."),
+    path: str = typer.Argument(
+        ".", help="Path to a git repository or a folder in a TFVC workspace (defaults to the current directory)."
+    ),
     full: bool = typer.Option(
-        False, "--full", help="Also run incremental git-history indexing after the file scan (local-only, no network)."
+        False, "--full",
+        help="Also run incremental history indexing after the file scan. Git: local-only, no network. TFVC: "
+        "tf.exe reads the changesets from the TFS/Azure DevOps server, with your cached credentials.",
     ),
 ) -> None:
     """Register a repository and run its initial full scan.
 
+    A TFVC workspace's history lives on its server: indexing it (here with
+    --full, by the agent, `rescan` and `index-history`) runs tf.exe, which
+    contacts that server. Git history is read from the local .git only.
+
     No-op (with a status message) if this path is already registered.
 
     Args:
-        path: Absolute or relative path to a git repository.
+        path: Absolute or relative path to a git repository or TFVC workspace folder.
     """
     try:
         registry = _get_registry()
@@ -317,6 +325,7 @@ def list_repos() -> None:
             table = Table(title="Registered Repositories")
             table.add_column("Repo ID", style="cyan")
             table.add_column("Path", style="magenta")
+            table.add_column("Source", style="magenta")
             table.add_column("Active", style="green")
             table.add_column("Watch", style="blue")
             table.add_column("Project config", style="blue")
@@ -340,6 +349,7 @@ def list_repos() -> None:
                 table.add_row(
                     escape(repo.repo_id),
                     escape(str(repo.path)),
+                    escape(str(repo.source_control)),
                     active_str,
                     watch_str,
                     "on" if repo.project_config_enabled else "off",
@@ -720,9 +730,10 @@ def index_history(
         None, "--max-count", help="Cap the number of commits walked (useful for a first scan of a large repo)."
     ),
 ) -> None:
-    """Incrementally index a repo's git commit history (Phase 3).
+    """Incrementally index a repo's commit (git) or changeset (TFVC) history (Phase 3).
 
-    Purely local — reads the repo's own .git directory, no network calls.
+    Git: purely local, reads the repo's own .git directory, no network calls.
+    TFVC: tf.exe reads the changesets from the workspace's server.
     Walks only commits newer than the last indexed one for this repo_id.
 
     Args:
@@ -2333,8 +2344,8 @@ def info(
         # Git status
         git_status: dict[str, Any] = {}
         try:
-            from devgraph.dashboard.git_info import get_git_status
-            git_status = get_git_status(repo.path)
+            from devgraph.dashboard.git_info import TFVC_STATUS, get_git_status
+            git_status = TFVC_STATUS if repo.source_control == "tfvc" else get_git_status(repo.path)
         except Exception:
             pass
 
@@ -2355,6 +2366,7 @@ def info(
                 "watch_enabled": repo.watch_enabled,
                 "last_indexed": repo.last_indexed,
                 "last_indexed_commit": repo.last_indexed_commit,
+                "source_control": repo.source_control,
                 "docs_path": repo.docs_path,
                 "mentions_enabled": repo.mentions_enabled,
                 "pr_source_enabled": repo.pr_source_enabled,
@@ -2373,6 +2385,7 @@ def info(
             console.print(f"  Active: {'[OK]' if repo.active else '[X]'}")
             console.print(f"  Watch: {'[OK]' if repo.watch_enabled else '[X]'}")
             console.print(f"  Last indexed: {escape(str(repo.last_indexed or '-'))}")
+            console.print(f"  Source control: {escape(str(repo.source_control))}")
             console.print(f"  Last indexed commit: {escape(str(repo.last_indexed_commit or '-'))}")
             console.print(f"  Docs path: {escape(str(repo.docs_path or '(not set)'))}")
             console.print(f"  Mentions: {'[OK]' if repo.mentions_enabled else '[X]'}")

@@ -58,7 +58,8 @@ from devgraph.dashboard import queries
 from devgraph.dashboard.config_model import GLOBAL_SCOPE, build_config, build_global, build_project, form_entry, scrub
 from devgraph.dashboard.db_metrics import MetricsHistory
 from devgraph.dashboard.events import CLOSED, EventBroadcaster
-from devgraph.dashboard.git_info import get_git_log, get_git_status
+from devgraph.dashboard.git_info import TFVC_STATUS, get_changeset_log, get_git_log, get_git_status
+from devgraph.source_control import TFVC
 from devgraph.dashboard.layout_store import load_layout, save_layout
 from devgraph.dashboard.query_log import QueryLog
 from devgraph.graph.engine import (
@@ -1266,6 +1267,8 @@ def build_router(
             raise HTTPException(status_code=404, detail=f"unknown repo: {repo_id}")
         repo_path = rec.path
         try:
+            if getattr(rec, "source_control", None) == TFVC:
+                return get_changeset_log(engine, repo_id, max(1, min(limit, 300)))
             return get_git_log(repo_path, max(1, min(limit, 300)))
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"git log failed: {exc}") from exc
@@ -1277,6 +1280,8 @@ def build_router(
         if rec is None:
             raise HTTPException(status_code=404, detail=f"unknown repo: {repo_id}")
         repo_path = rec.path
+        if getattr(rec, "source_control", None) == TFVC:
+            return dict(TFVC_STATUS)
         try:
             return get_git_status(repo_path)
         except Exception as exc:

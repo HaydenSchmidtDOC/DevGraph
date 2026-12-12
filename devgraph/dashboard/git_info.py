@@ -101,3 +101,29 @@ def get_git_status(repo_path: Path) -> dict[str, Any]:
             entries.append(entry)
 
         return {"branch": branch, "uncommitted": entries}
+
+
+def get_changeset_log(engine, repo_id: str, limit: int) -> list[dict[str, Any]]:
+    """A TFVC workspace's changesets, newest first, in `get_git_log`'s shape,
+    read from the graph (the server holds TFVC history; the last sync wrote
+    it there). TFVC history is linear: each changeset's parent is the one
+    before it."""
+    rows = engine.run_cypher(
+        "MATCH (c:Commit {repo_id: $repo_id}) WHERE c.changeset IS NOT NULL "
+        "RETURN c.name AS name, c.author AS author, c.authored_date AS date, c.message AS message "
+        "ORDER BY c.changeset DESC LIMIT $limit",
+        {"repo_id": repo_id, "limit": limit + 1},
+    )
+    log = []
+    for row, parent in zip(rows, [*rows[1:], None]):
+        title, _, body = (row["message"] or "").partition("\n")
+        log.append({
+            "hash": row["name"], "short_hash": row["name"], "parents": [parent["name"]] if parent else [],
+            "author": row["author"], "date": row["date"], "merge": False, "title": title, "body": body.strip(),
+        })
+    return log[:limit]
+
+
+#: `get_git_status`'s shape for a TFVC workspace: its pending changes are not read.
+TFVC_STATUS: dict[str, Any] = {"branch": "TFVC workspace", "uncommitted": [],
+                               "notice": "pending changes of a TFVC workspace are not shown"}
