@@ -336,7 +336,7 @@ relationships:
 
 ## Project tools (preview)
 
-A repository may declare read-only Cypher tools in an optional `devgraph.tools.yaml` at its root:
+A repository may declare read-only Cypher tools (and script and composition tools, below) in an optional `devgraph.tools.yaml` at its root:
 
 ```yaml
 version: 1
@@ -365,6 +365,9 @@ tools:
 - Each query must be read-only (no `CREATE`, `INSERT`, `MERGE`, `SET`, `DELETE`, `DETACH`, `REMOVE`, `DROP`, `FOREACH`, `LOAD CSV`, `CALL`, `USE`, `SHOW`, `TERMINATE`, `ALTER`, `GRANT`, `DENY`, `REVOKE` or `RENAME`, and no `apoc` reference) and must reference `$repo_id`, which DevGraph injects. That check only confirms the query references `$repo_id`; see the scope caveat above. Parameter names may not be Python keywords (`from`, `in`, `class`, ...) or start with `model_`. Every other `$name` it uses must be a declared parameter (`string`, `integer`, `float` or `boolean`), and every declared parameter must be used. `max_rows` is 1-1000 (default 100) and `timeout_s` is 1-60 (default 10).
 - An invalid file is rejected as a whole. `devgraph config validate` (or `--all`) exits non-zero on it, `devgraph config show` prints the declared tools and fails on an invalid file, and `devgraph doctor` reports each repository's tools as absent, valid or invalid.
 - A tool named like one of DevGraph's built-in tools is reported as a warning, not an error; the built-in always wins.
+- **Script tools** (`kind: script`, `script: tools/x.py`, optional `cypher` prefetch under the same read-only and `$repo_id` rules): the script's `def derive(ctx)` gets `ctx = {"params": <the call's arguments>, "rows": <the prefetch's rows>}` and returns a row or a list of rows. It runs only once the script itself is trusted (`devgraph config scripts trust`), in the sandbox described under [Git, ast and custom providers](#git-ast-and-custom-providers), with the tool's `timeout_s` and `max_rows`; it never gets a graph handle. Untrusted, rejected, no Podman, a timeout or too many rows: the call fails with a tool error saying which. Script tools can't be global.
+- **Compositions** (`kind: composition`, up to 10 `steps`, each `{name, tool, args}`): each step calls another served tool (built-in, project or global) with literal arguments or `$param` references to the composition's own parameters. `transform: concat` (the default) joins the steps' `results` lists; `transform: merge` returns `{step name: result}`. A composition can't call itself or another composition.
+- **`returns`** (any kind): a JSON Schema each result row (or a merge's whole object) must match; a mismatch is a tool error naming the path.
 
 ### Global tools
 
