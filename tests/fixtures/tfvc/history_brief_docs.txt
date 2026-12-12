@@ -1,0 +1,7 @@
+Changeset User              Date       Comment
+--------- ----------------- ---------- ----------------------------------------
+31        Raisa Pokrovskaya 5/15/2012
+30        Raisa Pokrovskaya 4/23/2012
+29        Jamal Hartnett    4/23/2012  Fix bug in new method
+20        Raisa Pokrovskaya 4/12/2012  Add new method, add program2.cs to Proje
+15        Raisa Pokrovskaya 4/8/2012
