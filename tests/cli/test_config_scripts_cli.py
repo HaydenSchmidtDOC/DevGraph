@@ -109,3 +109,31 @@ def test_untrust_revokes(runner, repo, settings):
     result = runner.invoke(app, ["config", "scripts", "untrust", "demo"])
     assert result.exit_code == 0 and "Revoked trust in tools/good.py" in flat(result.output)
     assert approved(settings) == {}
+
+
+def test_build_image_builds_and_names_the_sources(runner, monkeypatch):
+    from devgraph.sandbox import runner as sandbox_runner
+
+    built = []
+    monkeypatch.setattr(cli_main, "resolve_podman", lambda: "podman")
+    monkeypatch.setattr(sandbox_runner, "build_image", lambda podman: built.append(podman) or "0123456789abcdef")
+    result = runner.invoke(app, ["config", "scripts", "build-image"])
+    assert result.exit_code == 0, result.output
+    assert built == ["podman"]
+    assert f"Built {sandbox_runner.IMAGE} (sources 0123456789abcdef)" in flat(result.output)
+
+
+def test_build_image_without_podman_or_failing_exits_1(runner, monkeypatch):
+    from devgraph.sandbox import runner as sandbox_runner
+
+    monkeypatch.setattr(cli_main, "resolve_podman", lambda: None)
+    result = runner.invoke(app, ["config", "scripts", "build-image"])
+    assert result.exit_code == 1 and "needs Podman" in flat(result.output)
+
+    def fail(podman):
+        raise sandbox_runner.SandboxUnavailable("could not build the sandbox image x: pull failed")
+
+    monkeypatch.setattr(cli_main, "resolve_podman", lambda: "podman")
+    monkeypatch.setattr(sandbox_runner, "build_image", fail)
+    result = runner.invoke(app, ["config", "scripts", "build-image"])
+    assert result.exit_code == 1 and "pull failed" in flat(result.output)
