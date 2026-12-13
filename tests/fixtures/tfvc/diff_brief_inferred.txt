@@ -1,0 +1,7 @@
+Diff folder   : $/Demo/Main
+against folder: $/Demo/Dev
+legacy.py : [file found only in: $/Demo/Main]
+newpkg : [folder found only under: $/Demo/Dev]
+app\extra.py : [file found only in: $/Demo/Dev]
+app\store.py: files differ
+$/Demo/Main/README.md: files differ

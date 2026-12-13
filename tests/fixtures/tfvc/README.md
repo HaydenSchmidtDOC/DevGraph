@@ -10,6 +10,8 @@ documentation or inferred from it. Nothing here was captured from a live server.
 | `history_brief_docs.txt` | Verbatim: the `/stopafter:5` brief example of the same page. |
 | `changeset_docs.txt` | Verbatim: the `tf changeset 8675309 /noprompt` sample output of [Changeset command](https://learn.microsoft.com/en-us/azure/devops/repos/tfvc/changeset-command). |
 | `info_inferred.txt` | Inferred: `tf info` field layout (`Local information:` / `Server path:`), not shown by any document. |
+| `diff_brief_inferred.txt` | Resource-derived, layout inferred: `tf diff <folder> <folder> /recursive /format:brief` lines from tf.exe 16.171's English resource strings (`FilesDiffer` `{0}: files differ`, `DiffNonCommonFile` `{0} : [file found only in: {1}]`, `DiffNonCommonFolder` `{0} : [folder found only under: {1}]`, `DiffFolder`, `DiffAgainstFolder`); whether `{0}` is relative or a server path is not known, so both are parsed. |
+| `dir_recursive_inferred.txt` | Inferred: `tf dir /recursive` (a `$/...:` line per folder, `$name` subfolders, `DirItems` `{0} item(s)`). |
 | `changeset_work_items_inferred.txt` | Inferred: a `tf changeset` whose `Work Items:` section has a column header, as current clients print; the docs sample has id and title only. |
 
 `tests/source_control/fake_tf.py` renders further history in the documented

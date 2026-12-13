@@ -27,13 +27,15 @@ class FakeTf:
     """Install with `install(monkeypatch)`; `calls` records every command."""
 
     def __init__(self, server_root: str = "$/Demo/Main", changesets: list[FakeChangeset] | None = None,
-                 contents: dict[tuple[str, int], bytes] | None = None):
+                 contents: dict[tuple[str, int], bytes | None] | None = None):
         self.server_root = server_root
         self.changesets = list(changesets or [])
         self.workspace_version: int | None = None  # None: the newest changeset
         self.contents = contents or {}
         self.calls: list[list[str]] = []
+        self.cwds: list[Path] = []
         self.fail: str | None = None  # a message every command fails with
+        self.diff_paths = "relative"  # how `tf diff /format:brief` prints a path: "relative" or "full"
 
     def install(self, monkeypatch) -> FakeTf:
         monkeypatch.setattr(tfvc, "run_tf", self.run)
@@ -55,6 +57,7 @@ class FakeTf:
 
     def run(self, args: list[str], cwd: Path, timeout: float = 60) -> bytes:
         self.calls.append(list(args))
+        self.cwds.append(Path(cwd))
         if self.fail:
             raise tfvc.TfError(f"tf {args[0]} failed: {self.fail}")
         command = args[0]
@@ -67,10 +70,16 @@ class FakeTf:
             version = int(next(a for a in args if a.startswith("/version:C"))[len("/version:C"):])
             target = Path(next(a for a in args if a.startswith("/output:"))[len("/output:"):])
             known = [(cs, data) for (item, cs), data in self.contents.items() if item == args[1] and cs <= version]
-            if not known:
+            if not known or max(known)[1] is None:
                 raise tfvc.TfError(f"tf view failed: No items match {args[1]}")
             target.write_bytes(max(known)[1])
             return b""
+        if command == "diff":
+            return self.render_diff(args).encode()
+        if command == "dir":
+            folder, _, version = args[1].partition(";")
+            files = sorted(self.tree(folder, self._version(version)))
+            return render_dir(folder, files).encode()
         assert command == "history", args
         options = {a.split(":", 1)[0]: a.split(":", 1)[1] if ":" in a else "" for a in args if a.startswith("/")}
         version = options.get("/version", "W")
@@ -79,6 +88,9 @@ class FakeTf:
         else:
             low, high = 1, self._version(version)
         selected = sorted((c for c in self.changesets if low <= c.id <= high), key=lambda c: -c.id)
+        if args[1].startswith("$/"):  # a server folder: the changesets touching it
+            folder = args[1].lower().rstrip("/") + "/"
+            selected = [c for c in selected if any(self.item(p).lower().startswith(folder) for _, p in c.items)]
         if "/stopafter" in options:
             selected = selected[:int(options["/stopafter"])]
         if options.get("/sort") == "ascending":
@@ -86,6 +98,56 @@ class FakeTf:
         if options.get("/format") == "brief":
             return render_brief(selected).encode()
         return render_detailed(selected, self).encode()
+
+
+    def tree(self, folder: str, version: int) -> dict[str, bytes]:
+        """The files under server `folder` at `version` (relative path: bytes), from `contents`."""
+        latest: dict[str, tuple[int, bytes | None]] = {}
+        prefix = folder.lower().rstrip("/") + "/"
+        for (item, cs), data in self.contents.items():
+            if item.lower().startswith(prefix) and cs <= version and cs >= latest.get(item, (-1, None))[0]:
+                latest[item] = (cs, data)
+        return {item[len(prefix):]: data for item, (_, data) in latest.items() if data is not None}
+
+    def render_diff(self, args: list[str]) -> str:
+        """`tf diff A;C<n> B;C<m> /recursive /format:brief` in tf.exe's resource-string layout
+        (tests/fixtures/tfvc/diff_brief_inferred.txt)."""
+        (base, vb), (head, vh) = ((p.split(";")[0], self._version(p.split(";")[1])) for p in args[1:3])
+        left, right = self.tree(base, vb), self.tree(head, vh)
+        lines = [f"Diff folder   : {base}", f"against folder: {head}"]
+
+        def shown(rel):
+            return f"{base}/{rel}" if self.diff_paths == "full" else rel.replace("/", "\\")
+
+        def only(paths, folder, other):
+            done = set()
+            for rel in sorted(paths):
+                top = rel.split("/")[0]
+                if "/" in rel and not any(o.split("/")[0] == top for o in other):
+                    if top not in done:
+                        done.add(top)
+                        lines.append(f"{top} : [folder found only under: {folder}]")
+                else:
+                    lines.append(f"{rel if self.diff_paths == 'relative' else folder + '/' + rel} : "
+                                 f"[file found only in: {folder}]")
+
+        only(set(left) - set(right), base, right)
+        only(set(right) - set(left), head, left)
+        lines += [f"{shown(rel)}: files differ" for rel in sorted(set(left) & set(right)) if left[rel] != right[rel]]
+        return "\n".join(lines) + "\n"
+
+
+def render_dir(folder: str, files: list[str]) -> str:
+    """`tf dir <folder> /recursive` (tests/fixtures/tfvc/dir_recursive_inferred.txt)."""
+    by_folder: dict[str, list[str]] = {}
+    for rel in files:
+        parent, _, name = f"{folder}/{rel}".rpartition("/")
+        by_folder.setdefault(parent, []).append(name)
+    out = []
+    for parent in sorted(by_folder):
+        subs = sorted({p[len(parent) + 1:].split("/")[0] for p in by_folder if p.startswith(parent + "/")})
+        out += [f"{parent}:"] + [f"${s}" for s in subs] + sorted(by_folder[parent]) + [""]
+    return "\n".join(out + [f"{len(files)} item(s)"]) + "\n"
 
 
 def us_date(iso: str) -> str:

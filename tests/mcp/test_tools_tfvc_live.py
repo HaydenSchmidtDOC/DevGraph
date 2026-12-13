@@ -12,6 +12,7 @@ from devgraph.mcp import tools
 from devgraph.mcp.tool_plane import resolve_session_repo
 from devgraph.registry.store import RepoRegistry
 from devgraph.source_control import sync_history
+from tests.source_control.fake_tf import FakeChangeset
 from tests.source_control.snapshot_helpers import build_git_repo
 from tests.source_control.tfvc_helpers import live_engine, make_workspace
 
@@ -174,12 +175,60 @@ def test_compare_branches_tfvc_versionspecs(engine, pair):
     assert view and all("/noprompt" in c for c in view)
 
 
-def test_compare_branches_tfvc_rejects_server_path_ref(engine, pair):
+def test_compare_branches_tfvc_rejects_bad_refs(engine, pair):
     ws, _ = pair
-    with pytest.raises(ToolError, match="TFVC server folder"):
-        tools.compare_branches(engine, ws.registry, ws.repo_id, "$/Demo/Main", "$/Demo/Dev")
+    with pytest.raises(ToolError, match="outside team project"):
+        tools.compare_branches(engine, ws.registry, ws.repo_id, "$/Other/Main", "$/Demo/Dev")
+    with pytest.raises(ToolError, match="not a TFVC branch folder"):
+        tools.compare_branches(engine, ws.registry, ws.repo_id, "$/Demo/../Main", "$/Demo/Dev")
     with pytest.raises(ToolError, match="not a TFVC version"):
         tools.compare_branches(engine, ws.registry, ws.repo_id, "main", "C3")
+
+
+def _branch_dev(ws):
+    """$/Demo/Dev: Main's files branched at C4, with save() changed and a new module."""
+    main = {item[len("$/Demo/Main/"):]: data for (item, _), data in sorted(ws.tf.contents.items())}
+    dev = {**main, "app/store.py": b"def save(item):\n    return [item]\n",
+           "app/extra.py": b"from app.store import save\n\n\ndef twice(x):\n    return save(save(x))\n"}
+    ws.tf.contents.update({(f"$/Demo/Dev/{path}", 4): data for path, data in dev.items()})
+    ws.tf.changesets.append(FakeChangeset(4, "Ben Example", "2024-04-05T10:00:00", "Dev",
+                                          [("branch", f"$/Demo/Dev/{path}") for path in dev]))
+
+
+def test_compare_branches_tfvc_branch_folders(engine, pair):
+    ws, _ = pair
+    _branch_dev(ws)
+    result = tools.compare_branches(engine, ws.registry, ws.repo_id, "$/Demo/Main", "$/Demo/Dev")
+    assert (result["base"]["commit"], result["head"]["commit"], result["merge_base"]) == ("C3", "C4", "C3")
+    files = {f["path"]: f for f in result["files"]["results"]}
+    assert {p: f["status"] for p, f in files.items()} == {"app/store.py": "modified", "app/extra.py": "added"}
+    assert [s["name"] for s in files["app/store.py"]["symbols"]["changed"]] == ["save"]
+    assert any(c["caller"] == "handle" for c in result["impacted_callers"]["results"])
+    assert any("two-point diff" in n for n in result["notices"])
+
+
+def test_compare_branches_tfvc_folder_with_version_suffix(engine, pair):
+    ws, _ = pair
+    _branch_dev(ws)
+    result = tools.compare_branches(engine, ws.registry, ws.repo_id, "$/Demo/Main;C1", "$/Demo/Dev;C4")
+    assert (result["base"]["commit"], result["head"]["commit"]) == ("C1", "C4")
+    assert "README.md" in {f["path"] for f in result["files"]["results"]}
+
+
+def test_compare_branches_tfvc_mixed_version_and_folder(engine, pair):
+    ws, _ = pair
+    _branch_dev(ws)
+    result = tools.compare_branches(engine, ws.registry, ws.repo_id, "C3", "$/Demo/Dev")
+    assert (result["base"]["commit"], result["head"]["commit"]) == ("C3", "C4")
+    assert {f["path"] for f in result["files"]["results"]} == {"app/store.py", "app/extra.py"}
+
+
+def test_impact_analysis_for_diff_tfvc_branch_folders(engine, pair):
+    ws, _ = pair
+    _branch_dev(ws)
+    result = tools.impact_analysis_for_diff(engine, ws.registry, ws.repo_id, "$/Demo/Main", "$/Demo/Dev")
+    assert "handle" in json.dumps(result)
+    assert any("two-point diff" in n for n in result["notices"])
 
 
 def test_compare_branches_tfvc_unreadable_version_names_tf(engine, pair):

@@ -2149,7 +2149,7 @@ def compare_branches(
         "impacted_callers": callers,
         "truncated": bool(reasons),
         "truncated_reasons": list(reasons),
-        "notices": notices,
+        "notices": [*comparison.notices, *notices],
     }
 
 
@@ -2404,6 +2404,7 @@ def impact_analysis_for_diff(
                 notices.append(f"{exc}; every indexed symbol in the changed files counts as changed")
     except git_compare.CompareError as exc:
         raise ToolError(str(exc)) from exc
+    notices[:0] = comparison.notices
 
     changes = comparison.changes
     changed_files = list(dict.fromkeys(p for c in changes for p in (c.old_path, c.path) if p is not None))
