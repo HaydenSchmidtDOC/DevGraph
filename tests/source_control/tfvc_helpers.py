@@ -54,9 +54,11 @@ def make_workspace(tmp_path: Path, monkeypatch, engine, name: str = "ws") -> Wor
     (root / "$tf").mkdir(parents=True)
     build_tree(root)
     changesets = history_changesets(root)
-    for _, _, _, files in HISTORY[1:]:
+    contents = {(f"$/Demo/Main/{path}", 1): (root / path).read_bytes() for _, path in changesets[0].items}
+    for number, (_, _, _, files) in enumerate(HISTORY[1:], start=2):
         apply_change(root, files)
-    tf = FakeTf(changesets=changesets).install(monkeypatch)
+        contents.update({(f"$/Demo/Main/{path}", number): text.encode() for path, text in files.items() if text})
+    tf = FakeTf(changesets=changesets, contents=contents).install(monkeypatch)
     registry = RepoRegistry(tmp_path / f"{name}-registry.db")
     record = registry.add_repo(root, repo_id=f"_smoketest_tfvc_{name}_{uuid.uuid4().hex[:8]}")
     engine.upsert_repository(record.repo_id, "demo", str(root))

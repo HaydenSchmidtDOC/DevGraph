@@ -63,9 +63,14 @@ def test_parse_changeset_work_items():
         ("34527", 'The "Access Denied" message isn\'t descriptive enough.'),
         ("35628", "The UI flickers when I press the '8', 'y', 'Ctrl', and 'End' buttons at the same time."),
     ]
+
+
+def test_parse_work_items_typed_columns_resource_layout():
+    """tf.exe's work item columns are ID, Type, State, Assigned To and Title
+    (resource strings WorkItemHeader*): the title is the Title column only."""
     assert tfvc.parse_work_items(_fixture("changeset_work_items_inferred.txt")) == [
-        ("4711", "Bug         Active  Ben Example   Readme claims too much"),
-        ("4712", "Task        Closed  Ana Example   Trim docs"),
+        ("4711", "Readme claims too much"),
+        ("4712", "Trim docs"),
     ]
 
 

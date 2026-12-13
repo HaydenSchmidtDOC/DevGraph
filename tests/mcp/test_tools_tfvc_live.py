@@ -12,6 +12,7 @@ from devgraph.mcp import tools
 from devgraph.mcp.tool_plane import resolve_session_repo
 from devgraph.registry.store import RepoRegistry
 from devgraph.source_control import sync_history
+from tests.source_control.fake_tf import FakeChangeset
 from tests.source_control.snapshot_helpers import build_git_repo
 from tests.source_control.tfvc_helpers import live_engine, make_workspace
 
@@ -29,9 +30,6 @@ def pair(tmp_path, monkeypatch, engine):
     ws = make_workspace(tmp_path, monkeypatch, engine)
     ws.registry.set_issue_source_enabled(ws.repo_id, True)
     ws.tf.changesets[1].work_items = [("4711", "Store must not alias its input")]
-    store = "$/Demo/Main/app/store.py"
-    ws.tf.contents = {(store, 1): b"def save(item):\n    return item\n",
-                      (store, 2): b"def save(item):\n    return dict(item)\n"}
     sync_history(engine, ws.registry, ws.repo_id)
     git_root = tmp_path / "git"
     git_root.mkdir()
@@ -46,20 +44,15 @@ def pair(tmp_path, monkeypatch, engine):
     ws.registry.close()
 
 
-#: Function/Class recency comes from git blame, which TFVC has no console
-#: equivalent of (tf annotate is a dialog): the one documented difference.
-_BLAME_RECENCY = {"created_at", "last_modified_at", "last_modified_by"}
-
-
 def _same(result, ws_id, git_id):
-    """`result` with repository ids masked, lists in a stable order and blame recency left out."""
+    """`result` with repository ids masked and lists in a stable order."""
     plain = json.loads(json.dumps(result, sort_keys=True, default=str).replace(ws_id, "<repo>").replace(git_id, "<repo>"))
     return _normal(plain)
 
 
 def _normal(value):
     if isinstance(value, dict):
-        return {k: _normal(v) for k, v in value.items() if k not in _BLAME_RECENCY}
+        return {k: _normal(v) for k, v in value.items()}
     if isinstance(value, list):
         return sorted((_normal(v) for v in value), key=lambda v: json.dumps(v, sort_keys=True))
     return value
@@ -79,6 +72,41 @@ def test_list_recent_changes_module_level(engine, pair):
     git_rows = tools.list_recent_changes(engine, git_id, within_commits=2, entity_type="Module")
     assert _same(tfvc_rows, ws.repo_id, git_id) == _same(git_rows, ws.repo_id, git_id)
     assert any(r.get("name") == "app/store.py" for r in tfvc_rows["results"])
+
+
+@pytest.mark.parametrize("entity_type", ["Function", "Class"])
+def test_list_recent_changes_function_class_match_git_copy(engine, pair, entity_type):
+    """Function/Class recency is rebuilt from tf view versions (#63), as git blame gives it."""
+    ws, git_id = pair
+    tfvc_rows = tools.list_recent_changes(engine, ws.repo_id, within_commits=3, entity_type=entity_type)
+    git_rows = tools.list_recent_changes(engine, git_id, within_commits=3, entity_type=entity_type)
+    assert tfvc_rows["results"]
+    assert _same(tfvc_rows, ws.repo_id, git_id) == _same(git_rows, ws.repo_id, git_id)
+
+
+def test_modified_within_commits_function_matches_git_copy(engine, pair):
+    ws, git_id = pair
+    for within in (1, 2, 3):
+        tfvc_found = tools.search_component(engine, ws.repo_id, "save", modified_within_commits=within)
+        git_found = tools.search_component(engine, git_id, "save", modified_within_commits=within)
+        assert _same(tfvc_found, ws.repo_id, git_id) == _same(git_found, ws.repo_id, git_id)
+    assert any(r["name"] == "save" for r in tools.search_component(
+        engine, ws.repo_id, "save", modified_within_commits=2)["results"])
+
+
+def test_tfvc_blame_stamp_not_in_tool_outputs(engine, pair):
+    """The Module's resume stamp (`tfvc_blame`) is bookkeeping, never shown by a tool."""
+    ws, _ = pair
+    assert engine.run_cypher("MATCH (m:Module {repo_id: $r}) WHERE m.tfvc_blame IS NOT NULL RETURN count(m) AS n",
+                             {"r": ws.repo_id})[0]["n"] > 0
+    outputs = [
+        tools.describe_node(engine, ws.repo_id, "app/store.py"),
+        tools.search_component(engine, ws.repo_id, "store"),
+        tools.search_component(engine, ws.repo_id, "store", modified_within_commits=3),
+        tools.list_recent_changes(engine, ws.repo_id, within_commits=3, entity_type="Module"),
+        tools.list_recent_changes(engine, ws.repo_id, within_commits=3, entity_type="Function"),
+    ]
+    assert "tfvc_blame" not in json.dumps(outputs, default=str)
 
 
 def test_modified_within_commits_counts_changesets(engine, pair):
@@ -147,12 +175,60 @@ def test_compare_branches_tfvc_versionspecs(engine, pair):
     assert view and all("/noprompt" in c for c in view)
 
 
-def test_compare_branches_tfvc_rejects_server_path_ref(engine, pair):
+def test_compare_branches_tfvc_rejects_bad_refs(engine, pair):
     ws, _ = pair
-    with pytest.raises(ToolError, match="TFVC server folder"):
-        tools.compare_branches(engine, ws.registry, ws.repo_id, "$/Demo/Main", "$/Demo/Dev")
+    with pytest.raises(ToolError, match="outside team project"):
+        tools.compare_branches(engine, ws.registry, ws.repo_id, "$/Other/Main", "$/Demo/Dev")
+    with pytest.raises(ToolError, match="not a TFVC branch folder"):
+        tools.compare_branches(engine, ws.registry, ws.repo_id, "$/Demo/../Main", "$/Demo/Dev")
     with pytest.raises(ToolError, match="not a TFVC version"):
         tools.compare_branches(engine, ws.registry, ws.repo_id, "main", "C3")
+
+
+def _branch_dev(ws):
+    """$/Demo/Dev: Main's files branched at C4, with save() changed and a new module."""
+    main = {item[len("$/Demo/Main/"):]: data for (item, _), data in sorted(ws.tf.contents.items())}
+    dev = {**main, "app/store.py": b"def save(item):\n    return [item]\n",
+           "app/extra.py": b"from app.store import save\n\n\ndef twice(x):\n    return save(save(x))\n"}
+    ws.tf.contents.update({(f"$/Demo/Dev/{path}", 4): data for path, data in dev.items()})
+    ws.tf.changesets.append(FakeChangeset(4, "Ben Example", "2024-04-05T10:00:00", "Dev",
+                                          [("branch", f"$/Demo/Dev/{path}") for path in dev]))
+
+
+def test_compare_branches_tfvc_branch_folders(engine, pair):
+    ws, _ = pair
+    _branch_dev(ws)
+    result = tools.compare_branches(engine, ws.registry, ws.repo_id, "$/Demo/Main", "$/Demo/Dev")
+    assert (result["base"]["commit"], result["head"]["commit"], result["merge_base"]) == ("C3", "C4", "C3")
+    files = {f["path"]: f for f in result["files"]["results"]}
+    assert {p: f["status"] for p, f in files.items()} == {"app/store.py": "modified", "app/extra.py": "added"}
+    assert [s["name"] for s in files["app/store.py"]["symbols"]["changed"]] == ["save"]
+    assert any(c["caller"] == "handle" for c in result["impacted_callers"]["results"])
+    assert any("two-point diff" in n for n in result["notices"])
+
+
+def test_compare_branches_tfvc_folder_with_version_suffix(engine, pair):
+    ws, _ = pair
+    _branch_dev(ws)
+    result = tools.compare_branches(engine, ws.registry, ws.repo_id, "$/Demo/Main;C1", "$/Demo/Dev;C4")
+    assert (result["base"]["commit"], result["head"]["commit"]) == ("C1", "C4")
+    assert "README.md" in {f["path"] for f in result["files"]["results"]}
+
+
+def test_compare_branches_tfvc_mixed_version_and_folder(engine, pair):
+    ws, _ = pair
+    _branch_dev(ws)
+    result = tools.compare_branches(engine, ws.registry, ws.repo_id, "C3", "$/Demo/Dev")
+    assert (result["base"]["commit"], result["head"]["commit"]) == ("C3", "C4")
+    assert {f["path"] for f in result["files"]["results"]} == {"app/store.py", "app/extra.py"}
+
+
+def test_impact_analysis_for_diff_tfvc_branch_folders(engine, pair):
+    ws, _ = pair
+    _branch_dev(ws)
+    result = tools.impact_analysis_for_diff(engine, ws.registry, ws.repo_id, "$/Demo/Main", "$/Demo/Dev")
+    assert "handle" in json.dumps(result)
+    assert any("two-point diff" in n for n in result["notices"])
 
 
 def test_compare_branches_tfvc_unreadable_version_names_tf(engine, pair):

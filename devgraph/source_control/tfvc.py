@@ -11,7 +11,8 @@ asks). Changesets are written exactly as git commits are (the writers are
 `devgraph.indexer.git_history.extractor`'s): a `Commit` node named
 `C<changeset>`, `MODIFIES` the Modules of the files under the registered
 folder it touched, and Module recency from them. tf.exe has no console blame
-(`tf annotate` is a dialog), so Function and Class recency stay unset.
+(`tf annotate` is a dialog), so Function and Class recency are rebuilt from
+the files' versions instead (`devgraph.source_control.tfvc_blame`).
 
 tf.exe's detailed history is the only format it prints (`/format:xml` is
 refused, TF10120), its dates are in the user's culture, and its output is in
@@ -33,6 +34,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -227,19 +229,32 @@ def _blocks(text: str) -> Iterator[list[str]]:
 _WORK_ITEM = re.compile(r"^\s+(\d+)\s+(.*?)\s*$")
 
 
+_WORK_ITEM_HEADER = re.compile(r"^\s+ID\s.*\bTitle\b")
+
+
 def parse_work_items(text: str) -> list[tuple[str, str]]:
-    """The `Work Items:` section of `tf changeset <id>`: (id, title) pairs
-    (any column between the id and the title is kept in the title)."""
+    """The `Work Items:` section of `tf changeset <id>`: (id, title) pairs.
+    Current clients print a column header (tf.exe's resource strings: `ID`,
+    `Type`, `State`, `Assigned To`, `Title`); the title is then read from
+    the `Title` column. Without a header (the docs' sample), everything
+    after the id is the title."""
     items: list[tuple[str, str]] = []
     inside = False
+    title_at: int | None = None
     for line in text.splitlines():
         if not line.startswith((" ", "\t")) and line.strip():
             inside = line.strip().lower().rstrip(":") == "work items"
+            title_at = None
             continue
-        if inside:
-            match = _WORK_ITEM.match(line)
-            if match:
-                items.append((match.group(1), match.group(2)))
+        if not inside:
+            continue
+        if _WORK_ITEM_HEADER.match(line):
+            title_at = line.index("Title")
+            continue
+        match = _WORK_ITEM.match(line)
+        if match:
+            title = line[title_at:].strip() if title_at is not None and len(line) > title_at else match.group(2)
+            items.append((match.group(1), title))
     return items
 
 
@@ -262,6 +277,77 @@ def parse_server_path(text: str) -> str | None:
         if match:
             return match.group(1).rstrip("/") or "$/"
     return None
+
+
+_DIFFERS = re.compile(r"^(.+?): files differ\s*$")
+_ONLY_IN = re.compile(r"^(.+?) : \[(file|folder) found only (?:in|under): (.+?)\]\s*$")
+_DIFF_NOISE = re.compile(r"^(?:\s*|Diff folder\s*:.*|against folder\s*:.*|File: .*|=+\s*)$")
+
+
+def parse_diff_brief(text: str, base: str, head: str) -> list[tuple[str, str, str]]:
+    """`tf diff <base> <head> /recursive /format:brief` of two server
+    folders: (path relative to the folders, kind "file"/"folder", status
+    "modified"/"removed" (only in base)/"added" (only in head)). Line
+    layouts are tf.exe's resource strings `FilesDiffer`, `DiffNonCommonFile`
+    and `DiffNonCommonFolder`; any other line but the headers is an error,
+    so an unexpected format fails rather than drops changes."""
+    out = []
+    for line in text.splitlines():
+        if _DIFF_NOISE.match(line):
+            continue
+        only = _ONLY_IN.match(line)
+        if only:
+            path, kind, folder = only.groups()
+            side = _side(folder, base, head)
+            if side is None:
+                raise TfError(f"tf diff named a folder outside the comparison: {line.strip()[:200]!r}")
+            out.append((_relative(path, base, head), kind, "removed" if side == "base" else "added"))
+            continue
+        differs = _DIFFERS.match(line)
+        if differs:
+            out.append((_relative(differs.group(1), base, head), "file", "modified"))
+            continue
+        raise TfError(f"unrecognised tf diff output line: {line.strip()[:200]!r}")
+    return out
+
+
+def _side(folder: str, base: str, head: str) -> str | None:
+    folder = folder.strip().rstrip("/").lower()
+    if folder == base.rstrip("/").lower():
+        return "base"
+    if folder == head.rstrip("/").lower():
+        return "head"
+    return None
+
+
+def _relative(path: str, base: str, head: str) -> str:
+    """A tf diff path as relative to the compared folders: a server path under
+    either, else (already relative) with forward slashes."""
+    path = path.strip().replace("\\", "/")
+    if path.startswith("$/"):
+        for folder in (base, head):
+            rel = repo_relative(folder, path)
+            if rel is not None:
+                return rel
+        raise TfError(f"tf diff named a path outside the comparison: {path[:200]!r}")
+    return path.removeprefix("./").strip("/")
+
+
+def parse_dir(text: str) -> list[str]:
+    """`tf dir <folder> /recursive`: the server paths of the files listed
+    (a `$/...:` line opens a folder; `$name` lines are subfolders)."""
+    files, folder = [], None
+    for line in text.splitlines():
+        line = line.rstrip()
+        if not line or re.fullmatch(r"\d+ item\(s\)", line):
+            continue
+        if line.startswith("$/") and line.endswith(":"):
+            folder = line[:-1].rstrip("/")
+        elif line.startswith("$"):
+            continue
+        elif folder is not None:
+            files.append(f"{folder}/{line}")
+    return files
 
 
 # --- dates ---------------------------------------------------------------------
@@ -315,10 +401,12 @@ def server_path(root: Path) -> str | None:
     return parse_server_path(_text(["info", str(root)], root))
 
 
-def latest_changeset(root: Path, version: str = "W") -> int | None:
-    """The newest changeset at or below `version` touching anything under `root`."""
+def latest_changeset(root: Path, version: str = "W", item: str | None = None) -> int | None:
+    """The newest changeset at or below `version` touching anything under
+    `root`, or under server folder `item` (tf still runs in `root`)."""
     return parse_latest(_text(
-        ["history", str(root), "/recursive", "/noprompt", "/stopafter:1", "/format:brief", f"/version:{version}"],
+        ["history", item or str(root), "/recursive", "/noprompt", "/stopafter:1", "/format:brief",
+         f"/version:{version}"],
         root, HISTORY_TIMEOUT_S,
     ))
 
@@ -333,6 +421,17 @@ def read_history(root: Path, first: int | None, last: int, max_count: int | None
         return sorted(parse_history(_text(args, root, HISTORY_TIMEOUT_S)), key=lambda c: c.id)
     args.append("/sort:ascending")
     return sorted(parse_history(_text(args, root, HISTORY_TIMEOUT_S)), key=lambda c: c.id)
+
+
+def view(root: Path, item: str, changeset: int) -> bytes:
+    """The bytes of server item `item` at changeset `changeset` (`tf view`)."""
+    with tempfile.TemporaryDirectory() as folder:
+        target = Path(folder) / "item"
+        run_tf(["view", item, f"/version:C{changeset}", f"/output:{target}", "/noprompt"], root)
+        try:
+            return target.read_bytes()
+        except OSError as exc:
+            raise TfError(f"tf view wrote no file for {item}: {exc}") from exc
 
 
 def work_items(root: Path, changeset: int) -> list[tuple[str, str]]:
@@ -376,9 +475,10 @@ def sync_tfvc_history(
     "stopped". Raises `TfError` when tf.exe or the server fails; the code
     graph is untouched by that."""
     from devgraph.indexer.git_history.extractor import (
-        CommitNode, ExtractionResult, Relationship, _Pacer, _reconcile_module_recency, _stage_module_recency,
-        _stamp_history_format, _Stopped, _upsert_extraction_result,
+        CommitNode, ExtractionResult, Relationship, _current_py_files, _Pacer, _reconcile_module_recency,
+        _stage_module_recency, _stamp_history_format, _Stopped, _upsert_extraction_result,
     )
+    from devgraph.source_control.tfvc_blame import apply_tfvc_function_recency, log_failures
     from devgraph.indexer.walk import check_repo_root
 
     record = registry.get(repo_id)
@@ -405,10 +505,18 @@ def sync_tfvc_history(
             {"repo_id": repo_id, "latest": latest},
         )]
         engine.delete_commits(repo_id, newer)
+        failures: dict[str, Exception | None] = {}
         try:
             _reconcile_module_recency(engine, repo_id, pace)
+            server_root = server_path(root)
+            if server_root is None:
+                raise TfError(f"tf info names no server path for {root}")
+            apply_tfvc_function_recency(engine, repo_id, root, server_root, latest,
+                                        _current_py_files(engine, repo_id), True, pace, failures)
         except _Stopped:
             return {"mode": "stopped", "commits_indexed": 0, "commits_deleted": 0}
+        finally:
+            log_failures(repo_id, failures)
         _stamp_history_format(engine, repo_id)
         registry.set_last_indexed_commit(repo_id, f"C{latest}")
         return {"mode": "reconcile", "commits_indexed": 0, "commits_deleted": len(newer)}
@@ -431,6 +539,7 @@ def sync_tfvc_history(
             Relationship("Commit", change.change_id, "MODIFIES", "Module", path) for path in change.paths
         )
     deleted = 0
+    failures: dict[str, Exception | None] = {}
     try:
         if mode == "reconcile":
             engine.delete_commit_modifies(repo_id, [c.sha for c in result.commits])
@@ -442,13 +551,19 @@ def sync_tfvc_history(
             engine.delete_commits(repo_id, orphans)
             deleted = len(orphans)
             _reconcile_module_recency(engine, repo_id, pace)
+            apply_tfvc_function_recency(engine, repo_id, root, server_root, latest,
+                                        _current_py_files(engine, repo_id), True, pace, failures)
         else:
             _upsert_extraction_result(engine, repo_id, result, pace)
             _stage_module_recency(engine, repo_id, result, pace)
+            touched = {rel.target_name for rel in result.relationships}
+            apply_tfvc_function_recency(engine, repo_id, root, server_root, latest, touched, False, pace, failures)
         if record.issue_source_enabled:
             _link_work_items(engine, repo_id, root, changesets, pace)
     except _Stopped:
         return {"mode": "stopped", "commits_indexed": 0, "commits_deleted": 0}
+    finally:
+        log_failures(repo_id, failures)
     _stamp_history_format(engine, repo_id)
     registry.set_last_indexed_commit(repo_id, f"C{latest}")
     from devgraph.indexer.dispatch import sync_git_provider
@@ -491,14 +606,10 @@ class _TfvcBlob:
 
     def _read(self) -> bytes:
         if self._bytes is None:
-            with tempfile.TemporaryDirectory() as folder:
-                target = Path(folder) / "item"
-                try:
-                    run_tf(["view", self._item, f"/version:C{self._changeset}", f"/output:{target}", "/noprompt"],
-                           self._root)
-                    self._bytes = target.read_bytes()
-                except (TfError, OSError) as exc:
-                    raise self._missing(f"{self._item} at C{self._changeset}: {exc}") from exc
+            try:
+                self._bytes = view(self._root, self._item, self._changeset)
+            except TfError as exc:
+                raise self._missing(f"{self._item} at C{self._changeset}: {exc}") from exc
         return self._bytes
 
     @property
@@ -514,81 +625,194 @@ class _TfvcBlob:
         return hashlib.sha1(self._read()).hexdigest()
 
 
+#: TFVC's longest server path (TF400889), and characters no item name may hold.
+_MAX_SERVER_PATH = 259
+_BAD_PATH_CHARS = set('"*?<>|:;\\')
+
+
+def _folder_ref(arg: str, ref: str, tool: str) -> tuple[str, str]:
+    """A branch-folder ref `$/<project>/<folder>[;<version>]` as (folder,
+    version; "T" when none), checked without running tf. Raises CompareError."""
+    from devgraph.indexer.git_history.compare import CompareError
+
+    def bad(why: str) -> CompareError:
+        return CompareError(
+            f"{arg} {ref[:100]!r} is not a TFVC branch folder ({why}): {tool} takes $/<project>/<folder>, "
+            "optionally ;C<changeset>, ;T, ;W or ;L<label>, or a version of the registered folder"
+        )
+
+    folder, _, version = ref.partition(";")
+    version = version or "T"
+    if not _VERSION_REF.match(version):
+        raise bad("unknown version after ';'")
+    if len(folder) > _MAX_SERVER_PATH:
+        raise bad(f"longer than {_MAX_SERVER_PATH} characters")
+    segments = folder[2:].rstrip("/").split("/")
+    if segments == [""]:
+        raise bad("no team project")
+    for segment in segments:
+        if segment in ("", ".", "..") or segment != segment.strip():
+            raise bad("empty, '.', '..' or space-padded name")
+        if any(ch in _BAD_PATH_CHARS or unicodedata.category(ch).startswith("C") for ch in segment):
+            raise bad("a character TFVC paths can't hold")
+    return "$/" + "/".join(segments), version
+
+
+def _team_project(path: str) -> str:
+    return path[2:].split("/", 1)[0].lower()
+
+
 @contextmanager
 def open_tfvc_comparison(
     root: Path, repo_id: str, base_ref: str, head_ref: str, *, clock: Callable[[], float] = time.monotonic,
     arg_names: tuple[str, str] = ("branch_a", "branch_b"), tool: str = "compare_branches",
 ):
-    """`open_comparison` for a TFVC workspace: refs are versions of the
+    """`open_comparison` for a TFVC workspace. A ref is a version of the
     registered folder (`C<changeset>`, `T` latest, `W` the workspace's,
-    `L<label>`). TFVC has no merge base: the older of the two versions
-    stands in for it, so a head older than the base shows no change. The
-    files are those the changesets between them touched, each one's content
-    read with `tf view` only when its symbols are needed."""
-    from devgraph.indexer.git_history.compare import _COMPARE_DEADLINE_S, CompareError, FileChange, RefComparison
+    `L<label>`), or a branch folder of the same team project,
+    `$/<project>/<folder>` optionally with `;<version>` (default `T`).
+
+    Two versions of the registered folder: TFVC has no merge base, so the
+    older stands in for it, and the files are those the changesets between
+    them touched. With a branch folder: a two-point diff of the two folders
+    (`tf diff /format:brief`), said so in `notices`. Each file's content is
+    read with `tf view` only when its symbols are needed. tf always runs in
+    the registered folder, so against its workspace's collection only."""
+    from devgraph.indexer.git_history.compare import _COMPARE_DEADLINE_S, CompareError, RefComparison
 
     deadline = clock() + _COMPARE_DEADLINE_S
-    versions = []
+    folders: list[str | None] = []
+    versions: list[str] = []
     for arg, ref in zip(arg_names, (base_ref, head_ref)):
         if ref.startswith("$/"):
+            folder, version = _folder_ref(arg, ref, tool)
+        elif _VERSION_REF.match(ref):
+            folder, version = None, ref
+        else:
             raise CompareError(
-                f"{arg} {ref[:100]!r} is a TFVC server folder; {tool} compares versions of the registered "
-                "folder: C<changeset>, T (latest), W (the workspace's) or L<label>"
+                f"{arg} {ref[:100]!r} is not a TFVC version: use C<changeset>, T (latest), W (the workspace's), "
+                "L<label>, or a branch folder $/<project>/<folder>[;<version>]"
             )
-        if not _VERSION_REF.match(ref):
-            raise CompareError(
-                f"{arg} {ref[:100]!r} is not a TFVC version: use C<changeset>, T (latest), W (the workspace's) "
-                "or L<label>"
-            )
-        try:
-            found = latest_changeset(root, ref)
-        except TfError as exc:
-            raise CompareError(f"{arg} {ref[:100]!r} is unknown in repository {repo_id!r}: {exc}") from exc
-        if found is None:
-            raise CompareError(f"{arg} {ref[:100]!r} names no changeset in repository {repo_id!r}")
-        versions.append(found)
-    base, head = versions
-    since = min(base, head)
-    changes: list[FileChange] = []
-    if head > since:
+        folders.append(folder)
+        versions.append(version)
+
+    server_root = None
+    if any(folders):
         try:
             server_root = server_path(root)
-            changesets = read_history(root, since + 1, head)
         except TfError as exc:
             raise CompareError(f"tf failed while comparing {base_ref!r} and {head_ref!r}: {exc}") from exc
         if server_root is None:
             raise CompareError(f"tf info names no server path for repository {repo_id!r}")
-        first: dict[str, str] = {}
-        latest: dict[str, tuple[str, str]] = {}
-        for changeset in changesets:
-            for kinds, item in changeset.items:
-                rel = repo_relative(server_root, item)
-                if rel is None or item.endswith("/"):
-                    continue
-                first.setdefault(rel, kinds.lower())
-                latest[rel] = (kinds.lower(), item)
+        for arg, ref, folder in zip(arg_names, (base_ref, head_ref), folders):
+            if folder is not None and _team_project(folder) != _team_project(server_root):
+                raise CompareError(
+                    f"{arg} {ref[:100]!r} is outside team project {server_root[2:].split('/')[0]!r} of repository "
+                    f"{repo_id!r}: {tool} compares branch folders of the registered folder's team project"
+                )
 
-        def missing(message: str) -> Exception:
-            return CompareError(f"tf could not read {message}")
+    found: list[int] = []
+    for arg, ref, folder, version in zip(arg_names, (base_ref, head_ref), folders, versions):
+        try:
+            changeset = latest_changeset(root, version, folder)
+        except TfError as exc:
+            raise CompareError(f"{arg} {ref[:100]!r} is unknown in repository {repo_id!r}: {exc}") from exc
+        if changeset is None:
+            raise CompareError(f"{arg} {ref[:100]!r} names no changeset in repository {repo_id!r}")
+        found.append(changeset)
+    base, head = found
 
-        for rel in sorted(latest):
-            kinds, item = latest[rel]
-            added = any(word in first[rel] for word in ("add", "branch", "undelete")) or (
-                "rename" in first[rel] and "source rename" not in first[rel])
-            removed = "delete" in kinds
-            if added and removed:
-                continue
-            status = "added" if added else "removed" if removed else "modified"
-            changes.append(FileChange(
-                rel, status, None,
-                None if added else _TfvcBlob(root, item, since, missing),
-                None if removed else _TfvcBlob(root, item, head, missing),
-            ))
+    def missing(message: str) -> Exception:
+        return CompareError(f"tf could not read {message}")
+
+    notices: list[str] = []
+    if server_root is not None:
+        base_folder, head_folder = (folder or server_root for folder in folders)
+        changes = _folder_changes(root, base_folder, base, head_folder, head, missing, base_ref, head_ref)
+        merge_base = base
+        notices.append(
+            f"TFVC branch folders: a two-point diff of {base_folder} at C{base} and {head_folder} at C{head}. "
+            "TFVC has no merge base, so changes made on the base since the branches diverged show as reversed "
+            "changes on the head."
+        )
+    else:
+        merge_base = min(base, head)
+        changes = _version_changes(root, merge_base, head, missing, base_ref, head_ref, repo_id)
     yield RefComparison(
         repo=None, base_ref=base_ref, head_ref=head_ref,
         base_commit=SimpleNamespace(hexsha=f"C{base}"), head_commit=SimpleNamespace(hexsha=f"C{head}"),
-        merge_base=SimpleNamespace(hexsha=f"C{since}"), changes=changes, deadline=deadline, clock=clock,
+        merge_base=SimpleNamespace(hexsha=f"C{merge_base}"), changes=changes, deadline=deadline, clock=clock,
+        notices=notices,
     )
+
+
+def _version_changes(root: Path, since: int, head: int, missing, base_ref: str, head_ref: str, repo_id: str) -> list:
+    """The files the changesets after `since` up to `head` touched under the registered folder."""
+    from devgraph.indexer.git_history.compare import CompareError, FileChange
+
+    changes: list[FileChange] = []
+    if head <= since:
+        return changes
+    try:
+        server_root = server_path(root)
+        changesets = read_history(root, since + 1, head)
+    except TfError as exc:
+        raise CompareError(f"tf failed while comparing {base_ref!r} and {head_ref!r}: {exc}") from exc
+    if server_root is None:
+        raise CompareError(f"tf info names no server path for repository {repo_id!r}")
+    first: dict[str, str] = {}
+    latest: dict[str, tuple[str, str]] = {}
+    for changeset in changesets:
+        for kinds, item in changeset.items:
+            rel = repo_relative(server_root, item)
+            if rel is None or item.endswith("/"):
+                continue
+            first.setdefault(rel, kinds.lower())
+            latest[rel] = (kinds.lower(), item)
+    for rel in sorted(latest):
+        kinds, item = latest[rel]
+        added = any(word in first[rel] for word in ("add", "branch", "undelete")) or (
+            "rename" in first[rel] and "source rename" not in first[rel])
+        removed = "delete" in kinds
+        if added and removed:
+            continue
+        status = "added" if added else "removed" if removed else "modified"
+        changes.append(FileChange(
+            rel, status, None,
+            None if added else _TfvcBlob(root, item, since, missing),
+            None if removed else _TfvcBlob(root, item, head, missing),
+        ))
+    return changes
+
+
+def _folder_changes(root: Path, base_folder: str, base: int, head_folder: str, head: int, missing,
+                    base_ref: str, head_ref: str) -> list:
+    """The files that differ between `base_folder` at `base` and `head_folder` at `head`."""
+    from devgraph.indexer.git_history.compare import CompareError, FileChange
+
+    try:
+        text = _text([
+            "diff", f"{base_folder};C{base}", f"{head_folder};C{head}", "/recursive", "/format:brief", "/noprompt",
+        ], root, HISTORY_TIMEOUT_S)
+        entries: list[tuple[str, str]] = []
+        for rel, kind, status in parse_diff_brief(text, base_folder, head_folder):
+            if kind == "file":
+                entries.append((rel, status))
+                continue
+            folder, version = (base_folder, base) if status == "removed" else (head_folder, head)
+            listed = parse_dir(_text(["dir", f"{folder}/{rel};C{version}", "/recursive", "/noprompt"], root,
+                                     HISTORY_TIMEOUT_S))
+            entries.extend((repo_relative(folder, item) or item, status) for item in listed)
+    except TfError as exc:
+        raise CompareError(f"tf failed while comparing {base_ref!r} and {head_ref!r}: {exc}") from exc
+    changes = []
+    for rel, status in sorted(set(entries)):
+        changes.append(FileChange(
+            rel, status, None,
+            None if status == "added" else _TfvcBlob(root, f"{base_folder}/{rel}", base, missing),
+            None if status == "removed" else _TfvcBlob(root, f"{head_folder}/{rel}", head, missing),
+        ))
+    return changes
 
 
 # --- provider ------------------------------------------------------------------

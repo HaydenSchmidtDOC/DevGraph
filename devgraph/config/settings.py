@@ -75,6 +75,9 @@ class Settings(BaseSettings):
     # tf.exe for TFVC workspaces; unset: `tf` on PATH, else the newest Visual
     # Studio install that has it (vswhere).
     tf_path: Path | None = None
+    # Versions of one file `tf view` reads, newest first, to rebuild its
+    # Function/Class recency in a TFVC workspace (one server request each).
+    tfvc_blame_max_versions: int = 20
 
     mentions_ambiguous_mode: str = "all"
     # Resolved per instance, not at import, so a later HOME change is honoured.

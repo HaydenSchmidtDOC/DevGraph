@@ -389,12 +389,7 @@ def _apply_function_recency(
     if not file_path.endswith(".py"):
         return
 
-    entities = engine.run_cypher(
-        "MATCH (n {repo_id: $repo_id, file: $file_path}) WHERE n:Function OR n:Class "
-        "RETURN labels(n) AS labels, n.name AS name, coalesce(n.owner, '') AS owner, "
-        "n.start_line AS start_line, n.end_line AS end_line",
-        {"repo_id": repo_id, "file_path": file_path},
-    )
+    entities = _file_entities(engine, repo_id, file_path)
     if not entities:
         return
 
@@ -412,7 +407,25 @@ def _apply_function_recency(
         hunks = compute_function_recency(repo, file_path)
     except Exception as exc:
         return exc
+    _write_entity_recency(engine, repo_id, file_path, entities, hunks, overwrite)
+    return None
 
+
+def _file_entities(engine, repo_id: str, file_path: str) -> list[dict]:
+    """The Function and Class nodes of `file_path`, with their line ranges."""
+    return engine.run_cypher(
+        "MATCH (n {repo_id: $repo_id, file: $file_path}) WHERE n:Function OR n:Class "
+        "RETURN labels(n) AS labels, n.name AS name, coalesce(n.owner, '') AS owner, "
+        "n.start_line AS start_line, n.end_line AS end_line",
+        {"repo_id": repo_id, "file_path": file_path},
+    )
+
+
+def _write_entity_recency(
+    engine, repo_id: str, file_path: str, entities: list[dict], hunks: list, overwrite: bool
+) -> None:
+    """Stage/set each of `entities`' recency from the latest of the line
+    hunks (`FunctionRecency`) overlapping its line range."""
     track_author = get_settings().git_recency_track_author
     rows: dict[str, list[dict]] = {"Function": [], "Class": []}
 

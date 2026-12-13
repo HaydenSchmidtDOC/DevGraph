@@ -84,6 +84,7 @@ class RefComparison:
     truncated_reasons: list[str] = field(default_factory=list)
     deadline: float = float("inf")  # on `clock`
     clock: Callable[[], float] = time.monotonic  # the one given to `open_comparison`
+    notices: list[str] = field(default_factory=list)  # said with the result (a TFVC two-point diff)
 
 
 def _echo(value: str) -> str:

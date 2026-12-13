@@ -1,0 +1,9 @@
+$/Demo/Dev/newpkg:
+$sub
+__init__.py
+mod.py
+
+$/Demo/Dev/newpkg/sub:
+leaf.py
+
+4 item(s)
