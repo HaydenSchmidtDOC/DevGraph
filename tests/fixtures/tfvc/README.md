@@ -23,3 +23,7 @@ Checked against the installed tf.exe 16.171 (Visual Studio 2019), offline:
 `/format:xml` is refused for `history` (`TF10120: The value xml is not supported
 for option format.`, exit 100), and a folder outside any workspace fails with
 `Unable to determine the workspace.` (exit 100).
+
+`captured/` (absent until someone runs it) holds real `tf` output captured and sanitized by
+`scripts/tfvc_capture.py` (issue #62, [checklist](../../../docs/tfvc-smoke-checklist.md)).
+`tests/source_control/test_tfvc_captured.py` runs the parsers on it and is skipped while it is empty.
