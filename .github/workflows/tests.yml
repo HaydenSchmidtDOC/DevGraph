@@ -65,6 +65,48 @@ jobs:
             node "$f"
           done
 
+  sandbox:
+    name: Script sandbox (Podman)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      neo4j:
+        image: neo4j:5.26-community
+        env:
+          NEO4J_AUTH: neo4j/devgraph-local-dev
+          NEO4J_PLUGINS: "[]"
+          NEO4J_dbms_usage__report_enabled: "false"
+        ports:
+          - 7687:7687
+        options: >-
+          --health-cmd "cypher-shell -u neo4j -p devgraph-local-dev 'RETURN 1'"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 30
+          --health-start-period 10s
+    env:
+      DEVGRAPH_NEO4J_URI: bolt://127.0.0.1:7687
+      DEVGRAPH_NEO4J_USER: neo4j
+      DEVGRAPH_NEO4J_PASSWORD: devgraph-local-dev
+      DEVGRAPH_REQUIRE_NEO4J: "1"
+      DEVGRAPH_REQUIRE_PODMAN: "1"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          python-version: "3.13"
+      - name: Install dependencies
+        run: uv sync --extra dev
+      - name: Show Podman
+        run: podman info --format '{{.Version.Version}} cgroups {{.Host.CgroupsVersion}} controllers {{.Host.CgroupControllers}} rootless {{.Host.Security.Rootless}}'
+      - name: Build the sandbox image
+        run: uv run devgraph config scripts build-image
+      - name: Run the live sandbox tests
+        run: uv run pytest tests/sandbox -rs
+
   windows:
     name: Windows (no Neo4j)
     runs-on: windows-latest
