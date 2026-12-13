@@ -133,13 +133,14 @@ RESERVED_NODE_PROPERTIES: frozenset[str] = frozenset({
 
 # The pipeline's own bookkeeping among those, plus the Repository node's
 # `skipped_files` (the files a scan left out, see dispatch `_skip_marks`) and
-# its full-scan claim, `scan_owner` and `scan_heartbeat` (dispatch `_claim_full_scan`):
+# its full-scan claim, `scan_owner` and `scan_heartbeat` (dispatch `_claim_full_scan`),
+# and a TFVC Module's `tfvc_blame` (source_control/tfvc_blame.py's resume stamp):
 # hidden wherever a node's properties are shown (describe_node, the
 # dashboard's node inspector).
 INTERNAL_NODE_PROPERTIES: frozenset[str] = frozenset({
     "claims", "extractor", "schema_version", "name_refs", "name_ref_targets", "name_ref_sources", "name_ref_visible", "mkeys",
     "mkeys_stale", "shared_claims", "route_mounts", "route_exports", "route_prefixes", "skipped_files",
-    "heir_open", "scan_owner", "scan_heartbeat",
+    "heir_open", "scan_owner", "scan_heartbeat", "tfvc_blame",
 })
 
 # An extracted edge's bookkeeping: `origins`, the files that wrote it

@@ -29,9 +29,6 @@ def pair(tmp_path, monkeypatch, engine):
     ws = make_workspace(tmp_path, monkeypatch, engine)
     ws.registry.set_issue_source_enabled(ws.repo_id, True)
     ws.tf.changesets[1].work_items = [("4711", "Store must not alias its input")]
-    store = "$/Demo/Main/app/store.py"
-    ws.tf.contents = {(store, 1): b"def save(item):\n    return item\n",
-                      (store, 2): b"def save(item):\n    return dict(item)\n"}
     sync_history(engine, ws.registry, ws.repo_id)
     git_root = tmp_path / "git"
     git_root.mkdir()
@@ -46,20 +43,15 @@ def pair(tmp_path, monkeypatch, engine):
     ws.registry.close()
 
 
-#: Function/Class recency comes from git blame, which TFVC has no console
-#: equivalent of (tf annotate is a dialog): the one documented difference.
-_BLAME_RECENCY = {"created_at", "last_modified_at", "last_modified_by"}
-
-
 def _same(result, ws_id, git_id):
-    """`result` with repository ids masked, lists in a stable order and blame recency left out."""
+    """`result` with repository ids masked and lists in a stable order."""
     plain = json.loads(json.dumps(result, sort_keys=True, default=str).replace(ws_id, "<repo>").replace(git_id, "<repo>"))
     return _normal(plain)
 
 
 def _normal(value):
     if isinstance(value, dict):
-        return {k: _normal(v) for k, v in value.items() if k not in _BLAME_RECENCY}
+        return {k: _normal(v) for k, v in value.items()}
     if isinstance(value, list):
         return sorted((_normal(v) for v in value), key=lambda v: json.dumps(v, sort_keys=True))
     return value
@@ -79,6 +71,41 @@ def test_list_recent_changes_module_level(engine, pair):
     git_rows = tools.list_recent_changes(engine, git_id, within_commits=2, entity_type="Module")
     assert _same(tfvc_rows, ws.repo_id, git_id) == _same(git_rows, ws.repo_id, git_id)
     assert any(r.get("name") == "app/store.py" for r in tfvc_rows["results"])
+
+
+@pytest.mark.parametrize("entity_type", ["Function", "Class"])
+def test_list_recent_changes_function_class_match_git_copy(engine, pair, entity_type):
+    """Function/Class recency is rebuilt from tf view versions (#63), as git blame gives it."""
+    ws, git_id = pair
+    tfvc_rows = tools.list_recent_changes(engine, ws.repo_id, within_commits=3, entity_type=entity_type)
+    git_rows = tools.list_recent_changes(engine, git_id, within_commits=3, entity_type=entity_type)
+    assert tfvc_rows["results"]
+    assert _same(tfvc_rows, ws.repo_id, git_id) == _same(git_rows, ws.repo_id, git_id)
+
+
+def test_modified_within_commits_function_matches_git_copy(engine, pair):
+    ws, git_id = pair
+    for within in (1, 2, 3):
+        tfvc_found = tools.search_component(engine, ws.repo_id, "save", modified_within_commits=within)
+        git_found = tools.search_component(engine, git_id, "save", modified_within_commits=within)
+        assert _same(tfvc_found, ws.repo_id, git_id) == _same(git_found, ws.repo_id, git_id)
+    assert any(r["name"] == "save" for r in tools.search_component(
+        engine, ws.repo_id, "save", modified_within_commits=2)["results"])
+
+
+def test_tfvc_blame_stamp_not_in_tool_outputs(engine, pair):
+    """The Module's resume stamp (`tfvc_blame`) is bookkeeping, never shown by a tool."""
+    ws, _ = pair
+    assert engine.run_cypher("MATCH (m:Module {repo_id: $r}) WHERE m.tfvc_blame IS NOT NULL RETURN count(m) AS n",
+                             {"r": ws.repo_id})[0]["n"] > 0
+    outputs = [
+        tools.describe_node(engine, ws.repo_id, "app/store.py"),
+        tools.search_component(engine, ws.repo_id, "store"),
+        tools.search_component(engine, ws.repo_id, "store", modified_within_commits=3),
+        tools.list_recent_changes(engine, ws.repo_id, within_commits=3, entity_type="Module"),
+        tools.list_recent_changes(engine, ws.repo_id, within_commits=3, entity_type="Function"),
+    ]
+    assert "tfvc_blame" not in json.dumps(outputs, default=str)
 
 
 def test_modified_within_commits_counts_changesets(engine, pair):

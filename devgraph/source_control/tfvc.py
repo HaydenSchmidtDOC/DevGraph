@@ -11,7 +11,8 @@ asks). Changesets are written exactly as git commits are (the writers are
 `devgraph.indexer.git_history.extractor`'s): a `Commit` node named
 `C<changeset>`, `MODIFIES` the Modules of the files under the registered
 folder it touched, and Module recency from them. tf.exe has no console blame
-(`tf annotate` is a dialog), so Function and Class recency stay unset.
+(`tf annotate` is a dialog), so Function and Class recency are rebuilt from
+the files' versions instead (`devgraph.source_control.tfvc_blame`).
 
 tf.exe's detailed history is the only format it prints (`/format:xml` is
 refused, TF10120), its dates are in the user's culture, and its output is in
@@ -335,6 +336,17 @@ def read_history(root: Path, first: int | None, last: int, max_count: int | None
     return sorted(parse_history(_text(args, root, HISTORY_TIMEOUT_S)), key=lambda c: c.id)
 
 
+def view(root: Path, item: str, changeset: int) -> bytes:
+    """The bytes of server item `item` at changeset `changeset` (`tf view`)."""
+    with tempfile.TemporaryDirectory() as folder:
+        target = Path(folder) / "item"
+        run_tf(["view", item, f"/version:C{changeset}", f"/output:{target}", "/noprompt"], root)
+        try:
+            return target.read_bytes()
+        except OSError as exc:
+            raise TfError(f"tf view wrote no file for {item}: {exc}") from exc
+
+
 def work_items(root: Path, changeset: int) -> list[tuple[str, str]]:
     return parse_work_items(_text(["changeset", str(changeset), "/noprompt"], root))
 
@@ -376,9 +388,10 @@ def sync_tfvc_history(
     "stopped". Raises `TfError` when tf.exe or the server fails; the code
     graph is untouched by that."""
     from devgraph.indexer.git_history.extractor import (
-        CommitNode, ExtractionResult, Relationship, _Pacer, _reconcile_module_recency, _stage_module_recency,
-        _stamp_history_format, _Stopped, _upsert_extraction_result,
+        CommitNode, ExtractionResult, Relationship, _current_py_files, _Pacer, _reconcile_module_recency,
+        _stage_module_recency, _stamp_history_format, _Stopped, _upsert_extraction_result,
     )
+    from devgraph.source_control.tfvc_blame import apply_tfvc_function_recency, log_failures
     from devgraph.indexer.walk import check_repo_root
 
     record = registry.get(repo_id)
@@ -405,10 +418,18 @@ def sync_tfvc_history(
             {"repo_id": repo_id, "latest": latest},
         )]
         engine.delete_commits(repo_id, newer)
+        failures: dict[str, Exception | None] = {}
         try:
             _reconcile_module_recency(engine, repo_id, pace)
+            server_root = server_path(root)
+            if server_root is None:
+                raise TfError(f"tf info names no server path for {root}")
+            apply_tfvc_function_recency(engine, repo_id, root, server_root, latest,
+                                        _current_py_files(engine, repo_id), True, pace, failures)
         except _Stopped:
             return {"mode": "stopped", "commits_indexed": 0, "commits_deleted": 0}
+        finally:
+            log_failures(repo_id, failures)
         _stamp_history_format(engine, repo_id)
         registry.set_last_indexed_commit(repo_id, f"C{latest}")
         return {"mode": "reconcile", "commits_indexed": 0, "commits_deleted": len(newer)}
@@ -431,6 +452,7 @@ def sync_tfvc_history(
             Relationship("Commit", change.change_id, "MODIFIES", "Module", path) for path in change.paths
         )
     deleted = 0
+    failures: dict[str, Exception | None] = {}
     try:
         if mode == "reconcile":
             engine.delete_commit_modifies(repo_id, [c.sha for c in result.commits])
@@ -442,13 +464,19 @@ def sync_tfvc_history(
             engine.delete_commits(repo_id, orphans)
             deleted = len(orphans)
             _reconcile_module_recency(engine, repo_id, pace)
+            apply_tfvc_function_recency(engine, repo_id, root, server_root, latest,
+                                        _current_py_files(engine, repo_id), True, pace, failures)
         else:
             _upsert_extraction_result(engine, repo_id, result, pace)
             _stage_module_recency(engine, repo_id, result, pace)
+            touched = {rel.target_name for rel in result.relationships}
+            apply_tfvc_function_recency(engine, repo_id, root, server_root, latest, touched, False, pace, failures)
         if record.issue_source_enabled:
             _link_work_items(engine, repo_id, root, changesets, pace)
     except _Stopped:
         return {"mode": "stopped", "commits_indexed": 0, "commits_deleted": 0}
+    finally:
+        log_failures(repo_id, failures)
     _stamp_history_format(engine, repo_id)
     registry.set_last_indexed_commit(repo_id, f"C{latest}")
     from devgraph.indexer.dispatch import sync_git_provider
@@ -491,14 +519,10 @@ class _TfvcBlob:
 
     def _read(self) -> bytes:
         if self._bytes is None:
-            with tempfile.TemporaryDirectory() as folder:
-                target = Path(folder) / "item"
-                try:
-                    run_tf(["view", self._item, f"/version:C{self._changeset}", f"/output:{target}", "/noprompt"],
-                           self._root)
-                    self._bytes = target.read_bytes()
-                except (TfError, OSError) as exc:
-                    raise self._missing(f"{self._item} at C{self._changeset}: {exc}") from exc
+            try:
+                self._bytes = view(self._root, self._item, self._changeset)
+            except TfError as exc:
+                raise self._missing(f"{self._item} at C{self._changeset}: {exc}") from exc
         return self._bytes
 
     @property

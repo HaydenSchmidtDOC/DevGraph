@@ -131,12 +131,14 @@ def test_module_recency_staged(engine, ws):
     assert (row["c"], row["l"]) == (HISTORY[0][2], HISTORY[1][2])
 
 
-def test_no_function_recency_for_tfvc(engine, ws):
-    """tf.exe has no console blame (`tf annotate` is a dialog): Functions and Classes get no recency."""
+def test_function_recency_for_tfvc(engine, ws):
+    """tf.exe has no console blame (`tf annotate` is a dialog): Function and Class
+    recency is rebuilt from the file versions `tf view` reads (#63)."""
     sync_history(engine, ws.registry, ws.repo_id)
-    assert engine.run_cypher(
-        "MATCH (n {repo_id: $r}) WHERE (n:Function OR n:Class) AND n.last_modified_at IS NOT NULL RETURN count(n) AS n",
-        {"r": ws.repo_id})[0]["n"] == 0
+    rows = {r["name"]: r["l"] for r in engine.run_cypher(
+        "MATCH (n:Function {repo_id: $r, file: 'app/store.py'}) RETURN n.name AS name, n.last_modified_at AS l",
+        {"r": ws.repo_id})}
+    assert rows == {"save": HISTORY[1][2]}
 
 
 def test_server_unreachable_raises_clearly_code_graph_intact(engine, ws):
