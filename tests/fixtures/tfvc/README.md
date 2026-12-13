@@ -12,7 +12,7 @@ documentation or inferred from it. Nothing here was captured from a live server.
 | `info_inferred.txt` | Inferred: `tf info` field layout (`Local information:` / `Server path:`), not shown by any document. |
 | `diff_brief_inferred.txt` | Resource-derived, layout inferred: `tf diff <folder> <folder> /recursive /format:brief` lines from tf.exe 16.171's English resource strings (`FilesDiffer` `{0}: files differ`, `DiffNonCommonFile` `{0} : [file found only in: {1}]`, `DiffNonCommonFolder` `{0} : [folder found only under: {1}]`, `DiffFolder`, `DiffAgainstFolder`); whether `{0}` is relative or a server path is not known, so both are parsed. |
 | `dir_recursive_inferred.txt` | Inferred: `tf dir /recursive` (a `$/...:` line per folder, `$name` subfolders, `DirItems` `{0} item(s)`). |
-| `changeset_work_items_inferred.txt` | Inferred: a `tf changeset` whose `Work Items:` section has a column header, as current clients print; the docs sample has id and title only. |
+| `changeset_work_items_inferred.txt` | Inferred layout, resource-derived columns: a `tf changeset` whose `Work Items:` section has the column header tf.exe 16.171's resource strings name (`ID`, `Type`, `State`, `Assigned To`, `Title`); the docs sample has id and title only. |
 
 `tests/source_control/fake_tf.py` renders further history in the documented
 detailed format for the sync tests (inferred, same layout as

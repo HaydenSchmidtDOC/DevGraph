@@ -229,19 +229,32 @@ def _blocks(text: str) -> Iterator[list[str]]:
 _WORK_ITEM = re.compile(r"^\s+(\d+)\s+(.*?)\s*$")
 
 
+_WORK_ITEM_HEADER = re.compile(r"^\s+ID\s.*\bTitle\b")
+
+
 def parse_work_items(text: str) -> list[tuple[str, str]]:
-    """The `Work Items:` section of `tf changeset <id>`: (id, title) pairs
-    (any column between the id and the title is kept in the title)."""
+    """The `Work Items:` section of `tf changeset <id>`: (id, title) pairs.
+    Current clients print a column header (tf.exe's resource strings: `ID`,
+    `Type`, `State`, `Assigned To`, `Title`); the title is then read from
+    the `Title` column. Without a header (the docs' sample), everything
+    after the id is the title."""
     items: list[tuple[str, str]] = []
     inside = False
+    title_at: int | None = None
     for line in text.splitlines():
         if not line.startswith((" ", "\t")) and line.strip():
             inside = line.strip().lower().rstrip(":") == "work items"
+            title_at = None
             continue
-        if inside:
-            match = _WORK_ITEM.match(line)
-            if match:
-                items.append((match.group(1), match.group(2)))
+        if not inside:
+            continue
+        if _WORK_ITEM_HEADER.match(line):
+            title_at = line.index("Title")
+            continue
+        match = _WORK_ITEM.match(line)
+        if match:
+            title = line[title_at:].strip() if title_at is not None and len(line) > title_at else match.group(2)
+            items.append((match.group(1), title))
     return items
 
 
