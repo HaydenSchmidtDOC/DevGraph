@@ -3220,7 +3220,7 @@ def config_scripts_build_image() -> None:
     except SandboxUnavailable as exc:
         console.print(f"[red][X][/red] {escape(str(exc))}", soft_wrap=True)
         raise typer.Exit(code=1) from None
-    console.print(f"[green][OK][/green] Built {IMAGE} (sources {source}).", highlight=False, soft_wrap=True)
+    console.print(f"[green][OK][/green] Built {escape(IMAGE)} (sources {escape(source)}).", highlight=False, soft_wrap=True)
 
 tools_app = typer.Typer(
     help="List, add, edit, delete or reset tools: a repository's devgraph.tools.yaml, or with --global the user's global tools.",
