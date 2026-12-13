@@ -1,0 +1,45 @@
+-------------------------------------------------------------------------------
+Changeset: 30
+User: Raisa Pokrovskaya (Fabrikam)
+Date: Monday, April 23, 2012 1:23:05 PM
+
+Comment:
+  Much better name for this file
+
+Items:
+  rename                $/SiteApp/Main/SolutionA/Project1/programBig.cs
+  delete, source rename $/SiteApp/Main/SolutionA/Project1/program3.cs;X15
+
+-------------------------------------------------------------------------------
+Changeset: 29
+User: Raisa Pokrovskaya (Fabrikam)
+Date: Monday, April 23, 2012 1:03:13 PM
+
+Comment:
+  Fix bug in new method
+
+Items:
+  edit $/SiteApp/Main/SolutionA/Project1/program1.cs
+  edit $/SiteApp/Main/SolutionA/Project1/program2.cs
+
+-------------------------------------------------------------------------------
+Changeset: 20
+User: Raisa Pokrovskaya (Fabrikam)
+Date: Thursday, April 12, 2012 5:09:35 PM
+
+Comment:
+  Add new method, add program2.cs to Project1
+
+Items:
+  add $/SiteApp/Main/SolutionA/Project1/program2.cs
+
+Check-in Notes:
+  Documentation:
+    An important new part of our codebase.
+
+Policy Warnings:
+  Override Reason:
+    Jamal agrees with me that we can bypass for this check-in.
+  Messages:
+    The Code Analysis Policy requires files to be checked in through Visual
+Studio with an open solution.

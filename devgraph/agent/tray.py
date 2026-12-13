@@ -41,7 +41,7 @@ from devgraph.dashboard.serving import DashboardFailure, serve_dashboard
 from devgraph.dashboard.url import dashboard_url
 from devgraph.dashboard.events import EventBroadcaster
 from devgraph.graph.engine import GraphEngine
-from devgraph.indexer.git_history.extractor import sync_git_history
+from devgraph.source_control import sync_history
 from devgraph.registry.store import RepoRegistry
 from devgraph.watcher.manager import WatcherManager
 
@@ -178,7 +178,7 @@ class TrayApp:
         """
         logger.debug("syncing git history for %s", repo_id)
         try:
-            result = sync_git_history(
+            result = sync_history(
                 self._engine, self._registry, repo_id,
                 on_initial=lambda count: logger.info(
                     "Reading the git history of %s for the first time (%s commits); "

@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     cloud_sync: bool = False
     enable_run_cypher: bool = False
     git_recency_track_author: bool = False
+    # tf.exe for TFVC workspaces; unset: `tf` on PATH, else the newest Visual
+    # Studio install that has it (vswhere).
+    tf_path: Path | None = None
 
     mentions_ambiguous_mode: str = "all"
     # Resolved per instance, not at import, so a later HOME change is honoured.

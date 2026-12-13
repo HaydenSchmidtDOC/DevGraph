@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from devgraph.paths import same_directory
+from devgraph.source_control import detect
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS repos (
@@ -32,7 +33,8 @@ CREATE TABLE IF NOT EXISTS repos (
     mentions_enabled INTEGER NOT NULL DEFAULT 0,
     project_config_enabled INTEGER NOT NULL DEFAULT 1,
     project_tools_sha256 TEXT,
-    last_indexed_shallow TEXT
+    last_indexed_shallow TEXT,
+    source_control TEXT NOT NULL DEFAULT 'git'
 );
 CREATE TABLE IF NOT EXISTS script_trust (
     repo_id TEXT NOT NULL,
@@ -64,6 +66,7 @@ _MIGRATIONS = (
     ),
     ("project_tools_sha256", "ALTER TABLE repos ADD COLUMN project_tools_sha256 TEXT"),
     ("last_indexed_shallow", "ALTER TABLE repos ADD COLUMN last_indexed_shallow TEXT"),
+    ("source_control", "ALTER TABLE repos ADD COLUMN source_control TEXT NOT NULL DEFAULT 'git'"),
 )
 
 _SLUG_RE = re.compile(r"[^a-z0-9_-]+")
@@ -97,6 +100,8 @@ class RepoRecord:
     project_tools_sha256: str | None = None
     # sha256 of .git/shallow when last_indexed_commit was synced (None: a full clone)
     last_indexed_shallow: str | None = None
+    # "git" or "tfvc" (devgraph/source_control/); last_indexed_commit is then a SHA or "C<changeset>"
+    source_control: str = "git"
 
 
 class RepoRegistry:
@@ -206,8 +211,9 @@ class RepoRegistry:
         resolved = Path(path).resolve()
         if not resolved.exists() or not resolved.is_dir():
             raise ValueError(f"path does not exist or is not a directory: {resolved}")
-        if not (resolved / ".git").exists():
-            raise ValueError(f"not a git repository: {resolved}")
+        source_control = detect(resolved)
+        if source_control is None:
+            raise ValueError(f"not a git repository or TFVC workspace: {resolved}")
 
         with self._lock:
             rows = self._conn.execute("SELECT repo_id, path FROM repos").fetchall()
@@ -225,13 +231,13 @@ class RepoRegistry:
                 suffix += 1
 
             self._conn.execute(
-                "INSERT INTO repos (repo_id, path, active, watch_enabled, last_indexed) "
-                "VALUES (?, ?, 1, 1, NULL)",
-                (final_id, str(resolved)),
+                "INSERT INTO repos (repo_id, path, active, watch_enabled, last_indexed, source_control) "
+                "VALUES (?, ?, 1, 1, NULL, ?)",
+                (final_id, str(resolved), source_control),
             )
             self._conn.commit()
         self._touch_change_marker()
-        return RepoRecord(final_id, resolved, True, True, None)
+        return RepoRecord(final_id, resolved, True, True, None, source_control=source_control)
 
     def remove_repo(self, repo_id: str) -> None:
         with self._lock:
@@ -351,7 +357,7 @@ class RepoRegistry:
     _COLUMNS = (
         "repo_id, path, active, watch_enabled, last_indexed, docs_path, "
         "pr_source_enabled, issue_source_enabled, last_indexed_commit, mentions_enabled, "
-        "project_config_enabled, project_tools_sha256, last_indexed_shallow"
+        "project_config_enabled, project_tools_sha256, last_indexed_shallow, source_control"
     )
 
     def get(self, repo_id: str) -> RepoRecord | None:
@@ -386,6 +392,7 @@ class RepoRegistry:
             project_config_enabled,
             project_tools_sha256,
             last_indexed_shallow,
+            source_control,
         ) = row
         return RepoRecord(
             repo_id,
@@ -401,4 +408,5 @@ class RepoRegistry:
             bool(project_config_enabled),
             project_tools_sha256,
             last_indexed_shallow,
+            source_control,
         )

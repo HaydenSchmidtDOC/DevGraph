@@ -1,0 +1,1225 @@
+[
+ {
+  "description": "Find commits that modified a component's file, most recent first\n(pass a file path, not a function name); returns {count, results, truncated}.",
+  "input_schema": {
+   "properties": {
+    "component_name": {
+     "title": "Component Name",
+     "type": "string"
+    },
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "component_name"
+   ],
+   "title": "blame_componentArguments",
+   "type": "object"
+  },
+  "name": "blame_component"
+ },
+ {
+  "description": "What changed on branch_b (the head) since it diverged from branch_a (the base),\ncompared from their merge base like `git diff branch_a...branch_b` (what a pull\nrequest from branch_b into branch_a shows). Both refs (branch, tag, SHA, HEAD~2...)\nmust exist locally; never fetches. Lists the changed files (added, removed,\nmodified, exact-content renamed) and, for Python, JS/TS, C#, C++, Java, Rust,\nKotlin and Go files, the functions and classes added, removed and changed, with\nline numbers. Capped (200 files, 50 symbols per list, 1,000 symbols, 16 MiB\nparsed, 20 s); `truncated` and `truncated_reasons` say when a cap was hit.\nimpacted_callers are the graph's callers of the changed and removed symbols,\nfrom the last index of the working tree, not from either ref: read them as a\nhint. The merge-base step has a timeout on POSIX only. files and\nimpacted_callers are {count, results, truncated}.",
+  "input_schema": {
+   "properties": {
+    "branch_a": {
+     "title": "Branch A",
+     "type": "string"
+    },
+    "branch_b": {
+     "title": "Branch B",
+     "type": "string"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "branch_a",
+    "branch_b"
+   ],
+   "title": "compare_branchesArguments",
+   "type": "object"
+  },
+  "name": "compare_branches"
+ },
+ {
+  "description": "Look at one node: its properties and its relationships grouped by type and\ndirection, with each neighbour's identity. A file, folder or docs node is named by\nits repo-relative path or id; a method may be named with its class, \"A.save\" or\n\"A::save\". An ambiguous name returns candidates; call again with label, file and\nowner. A route handler answers as its real function, with its stub's\nrelationships folded in when the stub provably stands for it; a stub routes\nshare because their handlers share a name is left out when each route resolved\nto its own function; any other stub is marked unresolved_handler. A code symbol's ref carries owner (the classes or functions it is declared\nin, \"\" at the top level), which picks it from a same-named one in its file. Each\nref in the result is the next call's\narguments. One hop per call, at most 50 neighbours per type; direction,\nrelationship_types, neighbor_labels and max_per_type narrow it.",
+  "input_schema": {
+   "properties": {
+    "direction": {
+     "default": "both",
+     "title": "Direction",
+     "type": "string"
+    },
+    "file": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "File"
+    },
+    "label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Label"
+    },
+    "max_per_type": {
+     "default": 10,
+     "title": "Max Per Type",
+     "type": "integer"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "neighbor_labels": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Neighbor Labels"
+    },
+    "owner": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Owner"
+    },
+    "relationship_types": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Relationship Types"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "title": "describe_nodeArguments",
+   "type": "object"
+  },
+  "name": "describe_node"
+ },
+ {
+  "description": "Generate a high-level architectural explanation of the repository (a service\nuses databases, vector stores, queues and caches):\nservices_and_datastores ({service, uses}) and endpoints ({endpoints, calls}, only\nservices some endpoint calls), each a {count, results, truncated} envelope. Each\nendpoint's path has a leading \"/\" (a Django pattern's added, as list_endpoints\ndoes).",
+  "input_schema": {
+   "properties": {
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "title": "explain_architectureArguments",
+   "type": "object"
+  },
+  "name": "explain_architecture"
+ },
+ {
+  "description": "Explain a design decision: its rationale, what it documents, and what it supersedes.\nAn unknown decision name is an error with similar names.",
+  "input_schema": {
+   "properties": {
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "decision_name": {
+     "title": "Decision Name",
+     "type": "string"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "decision_name"
+   ],
+   "title": "explain_decisionArguments",
+   "type": "object"
+  },
+  "name": "explain_decision"
+ },
+ {
+  "description": "Find all callers of a target; returns {count, results, truncated, test_count}, each caller\nwith its name, type, repo_id, file, owner and start_line (a module caller has\nneither) and confidence, most certain first. Calls\nin every language are resolved through the caller's scope, imports and types:\nconfidence \"resolved\" (callee in a file the caller names), \"package\" (in a\nfile the caller's imports reach less exactly, e.g. under an imported package\nor a class file found by suffix) or \"name\" (a method on an untyped receiver,\nmatched by name only). Pass resolved_only to keep only \"resolved\"/\"package\"\ncallers, or scope_to_class to narrow to callers made from within a specific\nclass's own methods. Pass\nmodified_within_commits to restrict to targets touched within the last N\ncommits repo-wide (requires git-history recency staging; entities never staged\nare excluded, not silently included). An unknown target is an error with similar\nnames; a known one nothing calls is count 0. When the name is defined in several\nfiles, pass file (the target's repo-relative path) to pick one; without it each\ncaller adds target_files (the files of the targets it calls, at most 10) and\nambiguous_targets lists the definitions. To pick one class's method, pass owner\n(the classes or functions it is declared in, \"\" at the top level) or name it\n\"A.run\" / \"A::run\". Callers in test code (under tests/, test/, __tests__/,\nsrc/test/, or a test file such as test_*.py, *_test.go, *.spec.ts, *Test.java)\ncome after all others; test_count says how many there are, and\ninclude_tests=false leaves them out. An API route reaches its handler by\nIMPLEMENTS, not a call: routed_by lists the target's endpoints apart, a\n{count, results, truncated} envelope of rows as list_endpoints gives them.",
+  "input_schema": {
+   "properties": {
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "file": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "File"
+    },
+    "include_tests": {
+     "default": true,
+     "title": "Include Tests",
+     "type": "boolean"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "modified_within_commits": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Modified Within Commits"
+    },
+    "owner": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Owner"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    },
+    "resolved_only": {
+     "default": false,
+     "title": "Resolved Only",
+     "type": "boolean"
+    },
+    "scope_to_class": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Scope To Class"
+    },
+    "target_name": {
+     "title": "Target Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "target_name"
+   ],
+   "title": "find_callersArguments",
+   "type": "object"
+  },
+  "name": "find_callers"
+ },
+ {
+  "description": "Return the repository's subsystems: Louvain communities over dependency and\ncontainment edges, largest first, as {count, results, truncated} of\n{community, label, size, top_members}. top_members (highest PageRank first) is\nfilled for the communities within max_results. Errors if graph insights have\nnever been computed for the repository (the agent computes them after indexing).",
+  "input_schema": {
+   "properties": {
+    "max_results": {
+     "default": 10,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "members_per_community": {
+     "default": 5,
+     "title": "Members Per Community",
+     "type": "integer"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "title": "find_communitiesArguments",
+   "type": "object"
+  },
+  "name": "find_communities"
+ },
+ {
+  "description": "Find circular dependency chains over one already-indexed relationship type\n(CALLS, DEPENDS_ON, EXTENDS, IMPORTS or USES \u2014 anything else is rejected);\nreturns {count, results, truncated} of {length, nodes} rows. Each cycle is\nreported once whatever node it was found from; opposite-direction cycles over\nthe same nodes are distinct and both reported. max_length is in edges and is\nclamped to 2..8. count is a lower bound when truncated is true.",
+  "input_schema": {
+   "properties": {
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "max_length": {
+     "default": 5,
+     "title": "Max Length",
+     "type": "integer"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "relationship": {
+     "default": "IMPORTS",
+     "title": "Relationship",
+     "type": "string"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "title": "find_dependency_cyclesArguments",
+   "type": "object"
+  },
+  "name": "find_dependency_cycles"
+ },
+ {
+  "description": "Find Documents mentioning an entity or what a Document mentions; returns {count, results, truncated}.\ndirection=\"mentioned_by\" (default): find Documents mentioning the entity named name.\ndirection=\"mentions\": find what the Document at repo-relative path name mentions.\nWith the repository's mentions indexing off, the envelope is empty and a `notice`\nsays how to enable it; a `notice` also says when a change to it awaits its rescan.",
+  "input_schema": {
+   "properties": {
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "direction": {
+     "default": "mentioned_by",
+     "title": "Direction",
+     "type": "string"
+    },
+    "label": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Label"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "name": {
+     "title": "Name",
+     "type": "string"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "title": "find_mentionsArguments",
+   "type": "object"
+  },
+  "name": "find_mentions"
+ },
+ {
+  "description": "Find related files; each list returns {count, results, truncated, test_count} envelope. An\nunknown component is an error with similar names. When the name is defined in\nseveral files, pass file (repo-relative path) to pick one; without it each row is\n{name, target_files} and ambiguous_targets lists them. Pass owner, or name a\nmethod \"A.run\", to pick one class's method. Entries in test code come last in each\nlist (test_count counts them); include_tests=false leaves them out.",
+  "input_schema": {
+   "properties": {
+    "component_name": {
+     "title": "Component Name",
+     "type": "string"
+    },
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "file": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "File"
+    },
+    "include_tests": {
+     "default": true,
+     "title": "Include Tests",
+     "type": "boolean"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "owner": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Owner"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "component_name"
+   ],
+   "title": "find_related_filesArguments",
+   "type": "object"
+  },
+  "name": "find_related_files"
+ },
+ {
+  "description": "Find related PRs; returns {count, results, truncated}. With the repository's PR\ningestion off, the envelope is empty and a `notice` says how to enable it (never\ncontacts the network). An unknown file is an error with similar names.",
+  "input_schema": {
+   "properties": {
+    "component_name": {
+     "title": "Component Name",
+     "type": "string"
+    },
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "component_name"
+   ],
+   "title": "find_related_prsArguments",
+   "type": "object"
+  },
+  "name": "find_related_prs"
+ },
+ {
+  "description": "Find requirements a component (module/service/etc.) satisfies; returns\n{count, results, truncated}. An unknown component is an error with similar names.\nA `notice` says when a changed docs path is not indexed yet.",
+  "input_schema": {
+   "properties": {
+    "component_name": {
+     "title": "Component Name",
+     "type": "string"
+    },
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "component_name"
+   ],
+   "title": "find_requirements_forArguments",
+   "type": "object"
+  },
+  "name": "find_requirements_for"
+ },
+ {
+  "description": "Get all dependencies (services, datastores, queues) for a given service. An\nunknown service is an error with similar names.",
+  "input_schema": {
+   "properties": {
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    },
+    "service_name": {
+     "title": "Service Name",
+     "type": "string"
+    }
+   },
+   "required": [
+    "service_name"
+   ],
+   "title": "get_service_dependenciesArguments",
+   "type": "object"
+  },
+  "name": "get_service_dependencies"
+ },
+ {
+  "description": "Fetch a Function or Class's actual source text and full docstring (when present),\nusing the graph's last-indexed line range. Reads live from disk \u2014 rescan first if\nthe file may have changed since the last index. When several nodes share the name,\nreturns status \"ambiguous\" with candidates ({label, name, file, owner}) instead of\npicking one: pass the candidate's file (repo-relative path) and owner (the classes\nor functions it is declared in, \"\" at the top level) to choose. A method may also\nbe named with its class, \"A.save\" or \"A::save\". A route's handler stub never makes\nthe one function it stands for ambiguous; a stub standing for none is a\ncandidate marked unresolved_handler. A file that is not valid UTF-8 is\ndecoded with replacement characters, and a notice says so. An unknown name (or\nnone of it in file, of owner) is an error with similar names; file may be\nrepo-relative or an absolute path inside the repository.",
+  "input_schema": {
+   "properties": {
+    "component_name": {
+     "title": "Component Name",
+     "type": "string"
+    },
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "file": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "File"
+    },
+    "owner": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Owner"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "component_name"
+   ],
+   "title": "get_sourceArguments",
+   "type": "object"
+  },
+  "name": "get_source"
+ },
+ {
+  "description": "Return the most-connected nodes in the graph \u2014 the core abstractions\na new agent should look at first to orient itself in an unfamiliar repo.\nReturns {count, results, truncated} with degree (number of direct relationships).\nGit history (commits, PRs, issues) and mentions documents are left out.",
+  "input_schema": {
+   "properties": {
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "max_results": {
+     "default": 10,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "title": "god_nodesArguments",
+   "type": "object"
+  },
+  "name": "god_nodes"
+ },
+ {
+  "description": "Analyze component impact: direct dependents (one CALLS/USES/DEPENDS_ON hop) and\ntransitive ones (two to four hops; further ones are not followed), each {name, type,\nfile, owner} (owner left out and file null when it has none), wrapped in {count,\nresults, truncated} envelopes. Pass owner, or name a method \"A.run\", to pick one\nclass's method. An unknown component is an\nerror with similar names. When the name is defined in several files, pass file\n(repo-relative path) to pick one; without it ambiguous_targets lists them, and for\nup to five files each is traced apart (every dependent adds target_files, the\ntargets it depends on, and risk_level is the riskiest one's); past five, their\ndependents are listed together, with a notice. Another same-named definition\ncan itself appear as a dependent. Dependents in test code come after all others in\neach list, which adds test_count; include_tests=false leaves them out.\nendpoints lists the API routes whose handler is the component or a dependent\n(rows as list_endpoints gives them, in an envelope); they are not dependents,\nso risk_level, from the direct dependents, leaves them out.",
+  "input_schema": {
+   "properties": {
+    "component_name": {
+     "title": "Component Name",
+     "type": "string"
+    },
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "file": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "File"
+    },
+    "include_tests": {
+     "default": true,
+     "title": "Include Tests",
+     "type": "boolean"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "owner": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Owner"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "component_name"
+   ],
+   "title": "impact_analysisArguments",
+   "type": "object"
+  },
+  "name": "impact_analysis"
+ },
+ {
+  "description": "What a change between two local git refs could break. Compares head_ref with\nits merge base with base_ref, like `git diff base_ref...head_ref` (what a pull\nrequest shows), as compare_branches does, and lists the functions and classes\nadded, changed and removed (added_symbols, changed_symbols, removed_symbols).\nDependents of the changed and removed ones are traced, direct (one\nCALLS/USES/DEPENDS_ON hop) and transitive (two to four hops); added ones have no\ndependents yet. A changed code file whose symbols weren't diffed (past the\n200-file cap, unreadable, or renamed) counts every indexed symbol in it, with a\nnotice; a changed symbol the index doesn't have is named in a notice. Never fetches; same ref rules and caps as\ncompare_branches. Dependents come from the last index of the working tree and are\nwrapped in {count, results, truncated} envelopes; endpoints lists the API routes\nwhose handler is a changed symbol or a dependent, as impact_analysis does.",
+  "input_schema": {
+   "properties": {
+    "base_ref": {
+     "title": "Base Ref",
+     "type": "string"
+    },
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "head_ref": {
+     "title": "Head Ref",
+     "type": "string"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "base_ref",
+    "head_ref"
+   ],
+   "title": "impact_analysis_for_diffArguments",
+   "type": "object"
+  },
+  "name": "impact_analysis_for_diff"
+ },
+ {
+  "description": "Find issue history; returns {count, results, truncated}. With the repository's\nissue ingestion off, the envelope is empty and a `notice` says how to enable it\n(never contacts the network). An unknown file is an error with similar names.",
+  "input_schema": {
+   "properties": {
+    "component_name": {
+     "title": "Component Name",
+     "type": "string"
+    },
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "component_name"
+   ],
+   "title": "issue_history_forArguments",
+   "type": "object"
+  },
+  "name": "issue_history_for"
+ },
+ {
+  "description": "Rank the repository's entities by PageRank over dependency edges (the core\nabstractions everything leans on) or by betweenness (bridges between subsystems,\nwhere a change ripples furthest); returns {count, results, truncated} of\n{name, labels, file, score, community}. metric is pagerank or betweenness.\nCALLS edges are resolved by name, so widely used generic method names (such as get or\nclose) can rank high.\nErrors if graph insights have never been computed for the repository.",
+  "input_schema": {
+   "properties": {
+    "max_results": {
+     "default": 10,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "metric": {
+     "default": "pagerank",
+     "title": "Metric",
+     "type": "string"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "title": "key_nodesArguments",
+   "type": "object"
+  },
+  "name": "key_nodes"
+ },
+ {
+  "description": "List API endpoints (routes); returns {count, results, truncated}, each result\n{name, method, path, mounted, framework, files, handlers ({label, name, file, owner}:\na Function, or a Django class-based view's Class), services, repo_id}. Filters: method (\"GET\", \"*\" for an every-method route),\npath_prefix (whole segments: \"/api\" matches \"/api/users\", not \"/apis\"), framework\n(ASP.NET Core, Django, Express, FastAPI, Flask, Go, NestJS, Spring) and service (the compose\nservice an endpoint CALLS). A route whose mount its file doesn't show has mounted\nfalse, its own path, and a name like \"GET ?/:id (routes/users.js)\"; no path_prefix\nmatches it; a Django pattern's path gains its leading \"/\". method takes any HTTP\nmethod token (PROPFIND too). A method that is no token, an unknown framework,\nor an unknown service is an error.",
+  "input_schema": {
+   "properties": {
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "framework": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Framework"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "method": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Method"
+    },
+    "path_prefix": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Path Prefix"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    },
+    "service": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Service"
+    }
+   },
+   "title": "list_endpointsArguments",
+   "type": "object"
+  },
+  "name": "list_endpoints"
+ },
+ {
+  "description": "List entities touched within the last N commits repo-wide, most-recently-modified\nfirst; returns {count, results, truncated}. Requires git-history recency staging \u2014\nentities never staged with last_modified_at are excluded. entity_type optionally\nrestricts to one node label; an unknown label is an error naming the valid ones.\nwithin_commits must be at least 1.",
+  "input_schema": {
+   "properties": {
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "entity_type": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Entity Type"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    },
+    "within_commits": {
+     "title": "Within Commits",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "within_commits"
+   ],
+   "title": "list_recent_changesArguments",
+   "type": "object"
+  },
+  "name": "list_recent_changes"
+ },
+ {
+  "description": "List all services; returns {count, results, truncated}.",
+  "input_schema": {
+   "properties": {
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "title": "list_servicesArguments",
+   "type": "object"
+  },
+  "name": "list_services"
+ },
+ {
+  "description": "Search for components (services, modules, classes, functions, endpoints,\ndatabases, vector stores, queues, caches and compose containers) by\nname/description; returns {count, results, truncated},\neach result with name, labels, repo_id, description and file. Ranked: the whole\nquery as the exact name, then the same ignoring case, then names starting with\nor containing the whole query, then names equal to, starting with or containing\none of its words (run_cypher before run), then description only. count is the true\nnumber of matches, unless count_is_lower_bound is true (exact and prefix matches\nalone filled max_results). max_results is capped at 200. A snake_case query such as\nuser_service also matches as a whole word. An exact name in unusual case (gEt for\nget) is found by the substring scan, so it can be missed when exact and prefix\nmatches alone fill max_results. A route's handler stub is left out when it folds\ninto the one real function it stands for. Pass modified_within_commits to restrict to components touched within the last\nN commits repo-wide (requires git-history recency staging; entities never staged\nare excluded, not silently included).\nAlso searches node types the repository's devgraph.schema.yaml declares (for\nexample File/Folder from the filesystem provider); with cross_repo=True only the\ncalling repository's declared labels are added.",
+  "input_schema": {
+   "properties": {
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "max_results": {
+     "default": 15,
+     "title": "Max Results",
+     "type": "integer"
+    },
+    "modified_within_commits": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Modified Within Commits"
+    },
+    "query": {
+     "title": "Query",
+     "type": "string"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "query"
+   ],
+   "title": "search_componentArguments",
+   "type": "object"
+  },
+  "name": "search_component"
+ },
+ {
+  "description": "Get a high-level summary of a repository's architecture (node counts by type,\ncache_count included).",
+  "input_schema": {
+   "properties": {
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "title": "summarise_repositoryArguments",
+   "type": "object"
+  },
+  "name": "summarise_repository"
+ },
+ {
+  "description": "Trace the design rationale (requirements, decisions, notes) behind a component.\nAn unknown component is an error with similar names. A `notice` says when a changed\ndocs path is not indexed yet.",
+  "input_schema": {
+   "properties": {
+    "component_name": {
+     "title": "Component Name",
+     "type": "string"
+    },
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    }
+   },
+   "required": [
+    "component_name"
+   ],
+   "title": "trace_design_rationaleArguments",
+   "type": "object"
+  },
+  "name": "trace_design_rationale"
+ },
+ {
+  "description": "Trace the request flow from an endpoint through services, datastores, and queues\n(every node within five hops). start_endpoint is an endpoint name like\n\"GET /users/<id>\", or a bare path like \"/users/<id>\" to start from that path's\nendpoint for every method (a Django route with or without its path's leading\n\"/\"). A route's handler stub is listed as the one real\nfunction it stands for (the traced route's own when routes share a handler\nname; its calls are followed too), or as itself when it stands for none. Each\ncomponent is {name, labels, repo_id, file, owner}; edges are {type, from, to}\nbetween listed components. An unknown endpoint is an error with similar names.",
+  "input_schema": {
+   "properties": {
+    "cross_repo": {
+     "default": false,
+     "title": "Cross Repo",
+     "type": "boolean"
+    },
+    "repo_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Repo Id"
+    },
+    "start_endpoint": {
+     "title": "Start Endpoint",
+     "type": "string"
+    }
+   },
+   "required": [
+    "start_endpoint"
+   ],
+   "title": "trace_request_flowArguments",
+   "type": "object"
+  },
+  "name": "trace_request_flow"
+ }
+]

@@ -557,3 +557,21 @@ def test_registration_answers_at_once_while_another_full_scan_runs(
     assert [c["repo_id"] for c in scan_calls] == [body["repo_id"]]
     assert registry.get(body["repo_id"]).last_indexed
 
+
+
+def test_register_repo_accepts_a_tfvc_workspace_folder(client, registry, scan_calls, tmp_path):
+    """A folder inside a local TFVC workspace (`$tf` at the workspace root) registers as TFVC (issue #59)."""
+    from devgraph.source_control import tfvc
+
+    workspace = tmp_path / "ws"
+    (workspace / "$tf").mkdir(parents=True)
+    folder = workspace / "src"
+    folder.mkdir()
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(tfvc, "find_tf", lambda: None)
+        res = client.post("/api/repos", json={"path": str(folder)})
+
+    assert res.status_code == 201, res.text
+    assert res.json()["indexed"] is True
+    assert registry.get(res.json()["repo_id"]).source_control == "tfvc"
+    assert Path(scan_calls[0]["repo_root"]) == folder.resolve()

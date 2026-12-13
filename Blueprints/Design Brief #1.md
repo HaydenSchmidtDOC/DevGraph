@@ -518,7 +518,7 @@ Architecture Notes
 
 Phase 3
 
-Git History
+Git History (later generalised: a TFVC workspace's changesets are history too, through a source-control provider; issue #59)
 PR Knowledge
 Issue Tracking
 

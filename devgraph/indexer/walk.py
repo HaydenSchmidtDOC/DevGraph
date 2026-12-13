@@ -30,6 +30,10 @@ logger = logging.getLogger(__name__)
 # repo's actual ~dozens of source files.
 IGNORED_DIR_NAMES = {
     ".git",
+    # A TFVC local workspace's hidden folder (devgraph/source_control/tfvc.py):
+    # gzipped baselines and binary workspace state, never source.
+    "$tf",
+    ".tf",
     ".venv",
     "venv",
     "__pycache__",
@@ -353,7 +357,7 @@ def _walk(
             if unreadable is not None:
                 unreadable.append(prefix)
             continue
-        if honour_gitignore and any(entry.name == gitignore.GITIGNORE for entry in entries):
+        if honour_gitignore and any(entry.name in gitignore.IGNORE_FILES for entry in entries):
             rules = gitignore.rules_in(directory)
             if rules:
                 chain = (*chain, (prefix, rules))

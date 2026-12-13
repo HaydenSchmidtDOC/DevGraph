@@ -476,7 +476,7 @@ def test_rescan_now_bypasses_quiet_period(monkeypatch, tmp_path):
     monkeypatch.setattr(cli_main, "full_scan_elsewhere", lambda e, r: None)
     monkeypatch.setattr(cli_main, "full_scan", lambda e, r, p, **kw: schema_rescan.full_scan(e, r, p))
     monkeypatch.setattr(
-        cli_main, "sync_git_history", lambda *a, **k: {"commits_indexed": 0, "commits_deleted": 0}
+        cli_main, "sync_history", lambda *a, **k: {"commits_indexed": 0, "commits_deleted": 0}
     )
     result = CliRunner().invoke(cli_main.app, ["rescan", "r", "--now"])
     assert result.exit_code == 0, result.output

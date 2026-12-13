@@ -31,7 +31,7 @@ from watchdog.observers.api import ObservedWatch
 
 from devgraph.config import get_settings
 from devgraph.indexer.dispatch import is_ignored_path
-from devgraph.indexer.gitignore import GITIGNORE, is_gitignored
+from devgraph.indexer.gitignore import IGNORE_FILES, is_gitignored
 from devgraph.indexer.walk import (
     _junction_inside,
     forget_manifests,
@@ -41,6 +41,7 @@ from devgraph.indexer.walk import (
     is_ignored_dir_name,
 )
 from devgraph.registry.store import RepoRegistry, RepoRecord
+from devgraph.source_control import GIT, provider_for
 
 logger = logging.getLogger(__name__)
 
@@ -124,10 +125,12 @@ class _GitStateEventHandler(FileSystemEventHandler):
         *,
         timer_factory: TimerFactory = threading.Timer,
         now: Callable[[], float] = time.time,
+        relevant: Callable[[Path], bool] = _is_relevant_git_state_path,
     ) -> None:
         self._repo_id = repo_id
         self._debounce_ms = debounce_ms
         self._on_burst = on_burst
+        self._relevant = relevant
         self._timer_factory = timer_factory
         self._now = now
         self._debounce_timer: Any = None
@@ -142,7 +145,7 @@ class _GitStateEventHandler(FileSystemEventHandler):
 
     def on_modified(self, event: FileModifiedEvent) -> None:  # type: ignore[override]
         """Record git state change and set debounce timer."""
-        if not event.is_directory and _is_relevant_git_state_path(Path(str(event.src_path))):
+        if not event.is_directory and self._relevant(Path(str(event.src_path))):
             self._state_changed()
 
     def on_created(self, event: FileCreatedEvent) -> None:  # type: ignore[override]
@@ -153,7 +156,7 @@ class _GitStateEventHandler(FileSystemEventHandler):
         if path.name == "index.lock":
             with self._lock:
                 self._lock_created, self._lock_released = self._now(), None
-        if _is_relevant_git_state_path(path):
+        if self._relevant(path):
             self._state_changed()
 
     def on_deleted(self, event: FileDeletedEvent) -> None:  # type: ignore[override]
@@ -163,7 +166,7 @@ class _GitStateEventHandler(FileSystemEventHandler):
         path = Path(str(event.src_path))
         if path.name == "index.lock":
             self._lock_was_released()
-        if _is_relevant_git_state_path(path):
+        if self._relevant(path):
             self._state_changed()
 
     def on_moved(self, event: FileMovedEvent) -> None:  # type: ignore[override]
@@ -172,7 +175,7 @@ class _GitStateEventHandler(FileSystemEventHandler):
             return
         if Path(str(event.src_path)).name == "index.lock":
             self._lock_was_released()  # renamed onto `index`
-        if _is_relevant_git_state_path(Path(str(event.src_path))) or _is_relevant_git_state_path(Path(str(event.dest_path))):
+        if self._relevant(Path(str(event.src_path))) or self._relevant(Path(str(event.dest_path))):
             self._state_changed()
 
     def _lock_was_released(self) -> None:
@@ -764,19 +767,25 @@ class WatcherManager:
             request_catch_up=self.request_catch_up,
             max_wait_ms=self._max_wait_ms,
         )
-        # Watch git state changes (.git/HEAD, .git/refs) if .git exists as a directory.
-        # Skip if .git is a file (linked git worktree contains gitdir: ... pointer).
+        # Watch the history state its source control keeps on disk: git's
+        # .git/HEAD and .git/refs if .git exists as a directory (not when .git
+        # is a file: a linked git worktree's gitdir: ... pointer), a TFVC local
+        # workspace's $tf folder (see devgraph/source_control/).
         git_dir = repo.path / ".git"
+        provider = provider_for(repo)
+        state = provider.state_watch(repo.path) if (self._on_git_state_changed or self._on_catch_up) else None
         git_handler: _GitStateEventHandler | None = None
-        if git_dir.is_dir() and (self._on_git_state_changed or self._on_catch_up):
+        if state is not None:
             git_handler = _GitStateEventHandler(
                 repo.repo_id,
                 self._debounce_ms,
                 self._on_git_burst,
                 timer_factory=self._timer_factory,
                 now=self._now,
+                relevant=state.relevant,
             )
-        observer = self._new_observer(repo.repo_id, repo.path, watch_git=git_handler is not None)
+        is_git = provider.kind == GIT
+        observer = self._new_observer(repo.repo_id, repo.path, watch_git=git_handler is not None and is_git)
         root_watch: ObservedWatch | None = None
         watches: dict[Path, tuple[ObservedWatch, tuple[int, int] | None]] = {}
         try:
@@ -790,8 +799,11 @@ class WatcherManager:
                 # rides on the same instance, so a repository costs one. One
                 # instance also pairs a move between two top-level folders.
                 root_watch = observer.schedule(
-                    _RootEventRouter(handler, git_handler, git_dir), str(repo.path), recursive=True
+                    _RootEventRouter(handler, git_handler if is_git else None, git_dir), str(repo.path), recursive=True
                 )
+                if git_handler is not None and not is_git:
+                    for folder, recursive in state.folders:
+                        observer.schedule(git_handler, str(folder), recursive=recursive)
             else:
                 # Elsewhere, don't hand watchdog a single recursive watch on
                 # repo.path: that puts every file under .venv/.git/build/etc
@@ -810,19 +822,14 @@ class WatcherManager:
                     for child in sorted(self._desired_dirs(repo.path))
                 }
                 if git_handler is not None:
-                    # Non-recursive watch on .git itself (catches HEAD, packed-refs)
-                    observer.schedule(git_handler, str(git_dir), recursive=False)
-                    # Non-recursive watch on .git/refs (refs/stash: `git stash pop`
+                    # For git: a non-recursive watch on .git itself (catches HEAD,
+                    # packed-refs) and on .git/refs (refs/stash: `git stash pop`
                     # moves neither HEAD nor a branch), and a recursive one on
                     # .git/refs/heads. Remote-tracking refs and tags stay unwatched,
                     # so a background fetch triggers nothing. (The root watch
                     # covers the same three, see folder_filter.ignored_folder_filter.)
-                    refs = git_dir / "refs"
-                    if refs.is_dir():
-                        observer.schedule(git_handler, str(refs), recursive=False)
-                    refs_heads = refs / "heads"
-                    if refs_heads.is_dir():
-                        observer.schedule(git_handler, str(refs_heads), recursive=True)
+                    for folder, recursive in state.folders:
+                        observer.schedule(git_handler, str(folder), recursive=recursive)
 
             # Read before the observer starts (W5): see _start_catch_up.
             snapshot = self._last_indexed(repo.repo_id) if self._on_catch_up is not None else None
@@ -1360,7 +1367,7 @@ class _RepoEventHandler(FileSystemEventHandler):
         manifests = any(is_build_manifest(p.name) for p in changed + deleted)
         if manifests:
             forget_manifests()  # before anything asks again whether a build output folder is ignored
-        if self._request_rewatch is not None and (manifests or any(p.name == GITIGNORE for p in changed + deleted)):
+        if self._request_rewatch is not None and (manifests or any(p.name in IGNORE_FILES for p in changed + deleted)):
             self._request_rewatch(self._repo_id)
 
     def _has_deleted_ancestor(self, path: Path) -> bool:
@@ -1468,7 +1475,7 @@ class _RepoEventHandler(FileSystemEventHandler):
         # A .gitignore passes even when it ignores itself (its change is what
         # makes RepoSync catch up), unless its folder is ignored, as a tool
         # cache's own `*` .gitignore is (.mypy_cache/, .ruff_cache/).
-        if rel.name == GITIGNORE:
+        if rel.name in IGNORE_FILES:
             parent = rel.parent.as_posix()
             if parent != "." and is_gitignored(self._repo_root, parent, is_dir=True):
                 return None

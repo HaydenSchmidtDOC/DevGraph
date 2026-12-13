@@ -1,0 +1,628 @@
+"""TFVC workspaces behind `SourceControlProvider`, read through tf.exe (issue #59).
+
+A registered folder is a TFVC workspace when it, or a folder above it, holds a
+local workspace's hidden `$tf` folder (`.tf` with the cross-platform client),
+or when `tf info` knows it (a server workspace keeps nothing on disk).
+
+History lives on the TFS / Azure DevOps server, not in the workspace, so
+unlike git every history read is a request to that server, made by tf.exe
+with the user's cached credentials and `/noprompt` (it fails rather than
+asks). Changesets are written exactly as git commits are (the writers are
+`devgraph.indexer.git_history.extractor`'s): a `Commit` node named
+`C<changeset>`, `MODIFIES` the Modules of the files under the registered
+folder it touched, and Module recency from them. tf.exe has no console blame
+(`tf annotate` is a dialog), so Function and Class recency stay unset.
+
+tf.exe's detailed history is the only format it prints (`/format:xml` is
+refused, TF10120), its dates are in the user's culture, and its output is in
+the console's OEM code page; dates are therefore read back by .NET in the
+same culture (`parse_dates`).
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+
+from devgraph.config.settings import get_settings
+from devgraph.source_control import TFVC, Change, StateWatch
+
+logger = logging.getLogger(__name__)
+
+#: A local workspace's hidden folder: `$tf` (Visual Studio, tf.exe), `.tf`
+#: (Team Explorer Everywhere). Never indexed (devgraph/indexer/walk.py).
+ADMIN_DIRS = ("$tf", ".tf")
+
+#: Seconds tf.exe may take: a history read can be long on a big server.
+HISTORY_TIMEOUT_S = 300
+COMMAND_TIMEOUT_S = 60
+
+_VSWHERE_FIND = r"Common7\IDE\CommonExtensions\Microsoft\TeamFoundation\Team Explorer\TF.exe"
+
+
+class TfError(RuntimeError):
+    """tf.exe is missing, failed, or printed something unreadable."""
+
+
+# --- tf.exe ---------------------------------------------------------------
+
+
+def find_tf() -> list[str] | None:
+    """The command that runs tf: the `tf_path` setting, else `tf` on PATH,
+    else the newest Visual Studio install that has it (vswhere); None when
+    there is none."""
+    configured = get_settings().tf_path
+    if configured is not None:
+        return [str(configured)]
+    found = shutil.which("tf")
+    if found:
+        return [found]
+    if sys.platform != "win32":
+        return None
+    vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+                   "Microsoft Visual Studio", "Installer", "vswhere.exe")
+    if not vswhere.is_file():
+        return None
+    try:
+        out = subprocess.run(
+            [str(vswhere), "-latest", "-products", "*", "-find", _VSWHERE_FIND],
+            capture_output=True, text=True, timeout=COMMAND_TIMEOUT_S, stdin=subprocess.DEVNULL,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    lines = [line.strip() for line in out.splitlines() if line.strip()]
+    return [lines[0]] if lines else None
+
+
+def _encoding() -> str:
+    """tf.exe writes redirected output in the console's OEM code page."""
+    if sys.platform == "win32":
+        import ctypes
+
+        return f"cp{ctypes.windll.kernel32.GetOEMCP()}"
+    return "utf-8"
+
+
+def run_tf(args: list[str], cwd: Path, timeout: float = COMMAND_TIMEOUT_S) -> bytes:
+    """Run `tf <args>` in `cwd`, never through a shell, stdin closed. Exit
+    codes 0 and 1 (partial success) count as success. Returns stdout bytes."""
+    command = find_tf()
+    if command is None:
+        raise TfError("tf.exe not found: install Visual Studio's Team Explorer or set DEVGRAPH_TF_PATH")
+    try:
+        proc = subprocess.run([*command, *args], cwd=str(cwd), capture_output=True, timeout=timeout,
+                              stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired as exc:
+        raise TfError(f"tf {args[0]} timed out after {timeout:g} s") from exc
+    except OSError as exc:
+        raise TfError(f"tf could not be run: {exc}") from exc
+    if proc.returncode not in (0, 1):
+        message = (proc.stderr or proc.stdout).decode(_encoding(), errors="replace").strip()
+        first = message.splitlines()[0] if message else f"exit code {proc.returncode}"
+        raise TfError(f"tf {args[0]} failed: {first}")
+    return proc.stdout
+
+
+def _text(args: list[str], cwd: Path, timeout: float = COMMAND_TIMEOUT_S) -> str:
+    return run_tf(args, cwd, timeout).decode(_encoding(), errors="replace").replace("\r\n", "\n")
+
+
+# --- workspace detection ---------------------------------------------------
+
+
+def admin_dir(path: Path) -> Path | None:
+    """The local workspace's `$tf`/`.tf` folder at `path` or above it."""
+    for folder in (path, *path.parents):
+        for name in ADMIN_DIRS:
+            candidate = folder / name
+            if candidate.is_dir():
+                return candidate
+    return None
+
+
+def is_workspace(path: Path) -> bool:
+    """Whether `path` is in a TFVC workspace: a local one's `$tf` folder, else
+    `tf info` answering for it (a server workspace)."""
+    if admin_dir(path) is not None:
+        return True
+    if find_tf() is None:
+        return False
+    try:
+        return server_path(path) is not None
+    except TfError:
+        return False
+
+
+# --- parsers -----------------------------------------------------------------
+
+
+@dataclass
+class Changeset:
+    id: int
+    user: str | None = None
+    date: str | None = None  # as tf printed it
+    comment: str = ""
+    items: list[tuple[str, str]] = field(default_factory=list)  # (change types, server path)
+
+
+_SEPARATOR = re.compile(r"^-{20,}\s*$")
+_FIELD = re.compile(r"^(Changeset|User|Checked in by|Date|Comment)\s*:\s?(.*)$")
+_SECTION = re.compile(r"^\S[^:]*:\s*$")
+_ITEM = re.compile(r"^\s+(.*?)\s+(\$/.*?)\s*$")
+_DELETION_ID = re.compile(r";X\d+$")
+
+
+def parse_history(text: str) -> list[Changeset]:
+    """`tf history /format:detailed`: one block per changeset, between lines
+    of dashes. Unknown sections (check-in notes, policy warnings) are skipped."""
+    changesets: list[Changeset] = []
+    for block in _blocks(text):
+        current: Changeset | None = None
+        section = None
+        comment: list[str] = []
+        for line in block:
+            match = _FIELD.match(line)
+            if match and not line.startswith(" "):
+                name, value = match.groups()
+                section = None
+                if name == "Changeset":
+                    current = Changeset(int(value.strip()))
+                elif current is None:
+                    continue
+                elif name == "User":
+                    current.user = value.strip() or None
+                elif name == "Date":
+                    current.date = value.strip()
+                elif name == "Comment":
+                    section = "comment"
+                    if value.strip():
+                        comment.append(value.strip())
+                continue
+            if _SECTION.match(line):
+                section = line.strip()[:-1].strip().lower()
+                continue
+            if current is None:
+                continue
+            if section == "comment":
+                comment.append(line.strip())
+            elif section == "items":
+                item = _ITEM.match(line)
+                if item:
+                    current.items.append((item.group(1).strip(), _DELETION_ID.sub("", item.group(2))))
+        if current is not None:
+            current.comment = "\n".join(comment).strip()
+            changesets.append(current)
+    return changesets
+
+
+def _blocks(text: str) -> Iterator[list[str]]:
+    block: list[str] = []
+    for line in text.splitlines():
+        if _SEPARATOR.match(line):
+            if block:
+                yield block
+            block = []
+        else:
+            block.append(line.rstrip())
+    if block:
+        yield block
+
+
+_WORK_ITEM = re.compile(r"^\s+(\d+)\s+(.*?)\s*$")
+
+
+def parse_work_items(text: str) -> list[tuple[str, str]]:
+    """The `Work Items:` section of `tf changeset <id>`: (id, title) pairs
+    (any column between the id and the title is kept in the title)."""
+    items: list[tuple[str, str]] = []
+    inside = False
+    for line in text.splitlines():
+        if not line.startswith((" ", "\t")) and line.strip():
+            inside = line.strip().lower().rstrip(":") == "work items"
+            continue
+        if inside:
+            match = _WORK_ITEM.match(line)
+            if match:
+                items.append((match.group(1), match.group(2)))
+    return items
+
+
+def parse_latest(text: str) -> int | None:
+    """The first changeset number of `tf history /format:brief` (None: no history)."""
+    for line in text.splitlines():
+        match = re.match(r"^(\d+)\s", line + " ")
+        if match:
+            return int(match.group(1))
+    return None
+
+
+_SERVER_PATH = re.compile(r"^\s*Server path\s*:\s*(\$/.*?)\s*$")
+
+
+def parse_server_path(text: str) -> str | None:
+    """The `Server path` of `tf info`'s local information (the first one)."""
+    for line in text.splitlines():
+        match = _SERVER_PATH.match(line)
+        if match:
+            return match.group(1).rstrip("/") or "$/"
+    return None
+
+
+# --- dates ---------------------------------------------------------------------
+
+_PS_DATES = (
+    "$d = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:DEVGRAPH_TF_DATES)) | ConvertFrom-Json;"
+    "foreach ($s in @($d)) { [DateTime]::Parse($s, [Globalization.CultureInfo]::CurrentCulture)"
+    ".ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss') }"
+)
+_FALLBACK_FORMATS = ("%A, %B %d, %Y %I:%M:%S %p", "%m/%d/%Y %H:%M:%S", "%m/%d/%Y %I:%M:%S %p", "%Y-%m-%d %H:%M:%S")
+
+
+def parse_dates(raw: list[str]) -> list[str]:
+    """tf's local-culture dates as UTC ISO strings. On Windows .NET reads them
+    in the current culture, the one tf.exe printed them in; elsewhere a few
+    invariant formats are tried, as local time."""
+    if not raw:
+        return []
+    if sys.platform == "win32":
+        payload = base64.b64encode(json.dumps(raw).encode("utf-8")).decode("ascii")
+        try:
+            proc = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _PS_DATES],
+                capture_output=True, text=True, timeout=COMMAND_TIMEOUT_S, stdin=subprocess.DEVNULL,
+                env={**os.environ, "DEVGRAPH_TF_DATES": payload},
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise TfError(f"could not read tf's dates: {exc}") from exc
+        values = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+        if proc.returncode != 0 or len(values) != len(raw):
+            raise TfError(f"could not read tf's dates (first {raw[0]!r})")
+        return [f"{value}+00:00" for value in values]
+    out = []
+    for value in raw:
+        for fmt in _FALLBACK_FORMATS:
+            try:
+                moment = datetime.strptime(value, fmt).astimezone()
+                break
+            except ValueError:
+                continue
+        else:
+            raise TfError(f"unreadable tf date {value!r}")
+        out.append(moment.astimezone(timezone.utc).isoformat())
+    return out
+
+
+# --- reads ---------------------------------------------------------------------
+
+
+def server_path(root: Path) -> str | None:
+    return parse_server_path(_text(["info", str(root)], root))
+
+
+def latest_changeset(root: Path, version: str = "W") -> int | None:
+    """The newest changeset at or below `version` touching anything under `root`."""
+    return parse_latest(_text(
+        ["history", str(root), "/recursive", "/noprompt", "/stopafter:1", "/format:brief", f"/version:{version}"],
+        root, HISTORY_TIMEOUT_S,
+    ))
+
+
+def read_history(root: Path, first: int | None, last: int, max_count: int | None = None) -> list[Changeset]:
+    """Changesets `first`..`last` (None: from the beginning) under `root`,
+    oldest first; `max_count` keeps the newest that many."""
+    version = f"/version:C{first or 1}~C{last}"
+    args = ["history", str(root), "/recursive", "/noprompt", "/format:detailed", version]
+    if max_count is not None:
+        args.append(f"/stopafter:{max_count}")  # newest first, then reversed
+        return sorted(parse_history(_text(args, root, HISTORY_TIMEOUT_S)), key=lambda c: c.id)
+    args.append("/sort:ascending")
+    return sorted(parse_history(_text(args, root, HISTORY_TIMEOUT_S)), key=lambda c: c.id)
+
+
+def work_items(root: Path, changeset: int) -> list[tuple[str, str]]:
+    return parse_work_items(_text(["changeset", str(changeset), "/noprompt"], root))
+
+
+def repo_relative(server_root: str, item: str) -> str | None:
+    """`item`'s path under the registered folder's server path (TFVC paths
+    are case-insensitive), or None outside it."""
+    root = server_root.rstrip("/")
+    if item.lower().startswith(root.lower() + "/"):
+        return item[len(root) + 1:]
+    return None
+
+
+def to_changes(changesets: list[Changeset], server_root: str) -> list[Change]:
+    dates = parse_dates([c.date or "" for c in changesets])
+    changes = []
+    for changeset, date in zip(changesets, dates):
+        paths = sorted({rel for _, item in changeset.items if (rel := repo_relative(server_root, item))})
+        changes.append(Change(f"C{changeset.id}", date, changeset.user, tuple(paths)))
+    return changes
+
+
+# --- history sync --------------------------------------------------------------
+
+
+def _changeset_id(value: str | None) -> int | None:
+    match = re.fullmatch(r"C(\d+)", value or "")
+    return int(match.group(1)) if match else None
+
+
+def sync_tfvc_history(
+    engine, registry, repo_id: str, max_count: int | None = None, force: bool = False,
+    on_initial: Callable[[int], None] | None = None, between_chunks: Callable[[], bool] | None = None,
+) -> dict:
+    """`sync_git_history` for a TFVC workspace. Modes: "noop" (the workspace
+    version is the one synced), "initial", "fast" (only newer changesets),
+    "reconcile" (`force`: everything read and written again; or the workspace
+    was moved back to an older version, so the newer changesets go), and
+    "stopped". Raises `TfError` when tf.exe or the server fails; the code
+    graph is untouched by that."""
+    from devgraph.indexer.git_history.extractor import (
+        CommitNode, ExtractionResult, Relationship, _Pacer, _reconcile_module_recency, _stage_module_recency,
+        _stamp_history_format, _Stopped, _upsert_extraction_result,
+    )
+    from devgraph.indexer.walk import check_repo_root
+
+    record = registry.get(repo_id)
+    if record is None:
+        raise ValueError(f"no such repo_id: {repo_id}")
+    check_repo_root(record.path)
+    root = record.path
+    latest = latest_changeset(root)
+    if latest is None:
+        return {"mode": "noop", "commits_indexed": 0, "commits_deleted": 0}
+    last = _changeset_id(record.last_indexed_commit)
+    if last is not None and not engine.run_cypher(
+        "MATCH (c:Commit {repo_id: $repo_id, name: $name}) RETURN c.name LIMIT 1",
+        {"repo_id": repo_id, "name": f"C{last}"},
+    ):
+        last = None  # the graph was wiped since: a first sync again
+    if last == latest and not force:
+        return {"mode": "noop", "commits_indexed": 0, "commits_deleted": 0}
+
+    pace = _Pacer(between_chunks)
+    if last is not None and latest < last and not force:
+        newer = [row["name"] for row in engine.run_cypher(
+            "MATCH (c:Commit {repo_id: $repo_id}) WHERE c.changeset > $latest RETURN c.name AS name",
+            {"repo_id": repo_id, "latest": latest},
+        )]
+        engine.delete_commits(repo_id, newer)
+        try:
+            _reconcile_module_recency(engine, repo_id, pace)
+        except _Stopped:
+            return {"mode": "stopped", "commits_indexed": 0, "commits_deleted": 0}
+        _stamp_history_format(engine, repo_id)
+        registry.set_last_indexed_commit(repo_id, f"C{latest}")
+        return {"mode": "reconcile", "commits_indexed": 0, "commits_deleted": len(newer)}
+
+    mode = "reconcile" if force and last is not None else ("initial" if last is None else "fast")
+    server_root = server_path(root)
+    if server_root is None:
+        raise TfError(f"tf info names no server path for {root}")
+    changesets = read_history(root, None if mode != "fast" else last + 1, latest,
+                              max_count if mode == "initial" else None)
+    if mode == "initial" and on_initial is not None:
+        on_initial(len(changesets))
+    result = ExtractionResult()
+    for changeset, change in zip(changesets, to_changes(changesets, server_root)):
+        result.commits.append(CommitNode(change.change_id, repo_id, {
+            "message": changeset.comment, "author": change.author, "authored_date": change.timestamp,
+            "changeset": changeset.id, "source_control": TFVC,
+        }))
+        result.relationships.extend(
+            Relationship("Commit", change.change_id, "MODIFIES", "Module", path) for path in change.paths
+        )
+    deleted = 0
+    try:
+        if mode == "reconcile":
+            engine.delete_commit_modifies(repo_id, [c.sha for c in result.commits])
+            _upsert_extraction_result(engine, repo_id, result, pace)
+            read = {c.sha for c in result.commits}
+            orphans = [row["name"] for row in engine.run_cypher(
+                "MATCH (c:Commit {repo_id: $repo_id}) RETURN c.name AS name", {"repo_id": repo_id},
+            ) if row["name"] not in read]
+            engine.delete_commits(repo_id, orphans)
+            deleted = len(orphans)
+            _reconcile_module_recency(engine, repo_id, pace)
+        else:
+            _upsert_extraction_result(engine, repo_id, result, pace)
+            _stage_module_recency(engine, repo_id, result, pace)
+        if record.issue_source_enabled:
+            _link_work_items(engine, repo_id, root, changesets, pace)
+    except _Stopped:
+        return {"mode": "stopped", "commits_indexed": 0, "commits_deleted": 0}
+    _stamp_history_format(engine, repo_id)
+    registry.set_last_indexed_commit(repo_id, f"C{latest}")
+    from devgraph.indexer.dispatch import sync_git_provider
+
+    sync_git_provider(engine, repo_id, root)  # the schema's git relationships follow history
+    return {"mode": mode, "commits_indexed": len(result.commits), "commits_deleted": deleted}
+
+
+def _link_work_items(engine, repo_id: str, root: Path, changesets: list[Changeset], pace) -> None:
+    """Each changeset's associated work items as `Issue` nodes (`kind:
+    "work_item"`), `REFERENCES`d by its Commit: one `tf changeset` per changeset."""
+    for changeset in changesets:
+        linked = work_items(root, changeset.id)
+        if linked:
+            engine.upsert_nodes([
+                {"label": "Issue", "repo_id": repo_id, "name": wid, "properties": {"title": title, "kind": "work_item"}}
+                for wid, title in linked
+            ])
+            engine.upsert_relationships([
+                {"from_label": "Commit", "from_name": f"C{changeset.id}", "rel_type": "REFERENCES",
+                 "to_label": "Issue", "to_name": wid, "repo_id": repo_id}
+                for wid, _ in linked
+            ])
+        pace()
+
+
+# --- comparison ----------------------------------------------------------------
+
+_VERSION_REF = re.compile(r"^(?:[Cc]\d+|[TtWw]|[Ll][^\s;/\\@~$]+)$")
+
+
+class _TfvcBlob:
+    """A git-blob-shaped view of one file version, read with `tf view` on first use."""
+
+    mode = 0o100644
+
+    def __init__(self, root: Path, item: str, changeset: int, missing: Callable[[str], Exception]):
+        self._root, self._item, self._changeset, self._missing = root, item, changeset, missing
+        self._bytes: bytes | None = None
+
+    def _read(self) -> bytes:
+        if self._bytes is None:
+            with tempfile.TemporaryDirectory() as folder:
+                target = Path(folder) / "item"
+                try:
+                    run_tf(["view", self._item, f"/version:C{self._changeset}", f"/output:{target}", "/noprompt"],
+                           self._root)
+                    self._bytes = target.read_bytes()
+                except (TfError, OSError) as exc:
+                    raise self._missing(f"{self._item} at C{self._changeset}: {exc}") from exc
+        return self._bytes
+
+    @property
+    def size(self) -> int:
+        return len(self._read())
+
+    @property
+    def data_stream(self) -> io.BytesIO:
+        return io.BytesIO(self._read())
+
+    @property
+    def hexsha(self) -> str:
+        return hashlib.sha1(self._read()).hexdigest()
+
+
+@contextmanager
+def open_tfvc_comparison(
+    root: Path, repo_id: str, base_ref: str, head_ref: str, *, clock: Callable[[], float] = time.monotonic,
+    arg_names: tuple[str, str] = ("branch_a", "branch_b"), tool: str = "compare_branches",
+):
+    """`open_comparison` for a TFVC workspace: refs are versions of the
+    registered folder (`C<changeset>`, `T` latest, `W` the workspace's,
+    `L<label>`). TFVC has no merge base: the older of the two versions
+    stands in for it, so a head older than the base shows no change. The
+    files are those the changesets between them touched, each one's content
+    read with `tf view` only when its symbols are needed."""
+    from devgraph.indexer.git_history.compare import _COMPARE_DEADLINE_S, CompareError, FileChange, RefComparison
+
+    deadline = clock() + _COMPARE_DEADLINE_S
+    versions = []
+    for arg, ref in zip(arg_names, (base_ref, head_ref)):
+        if ref.startswith("$/"):
+            raise CompareError(
+                f"{arg} {ref[:100]!r} is a TFVC server folder; {tool} compares versions of the registered "
+                "folder: C<changeset>, T (latest), W (the workspace's) or L<label>"
+            )
+        if not _VERSION_REF.match(ref):
+            raise CompareError(
+                f"{arg} {ref[:100]!r} is not a TFVC version: use C<changeset>, T (latest), W (the workspace's) "
+                "or L<label>"
+            )
+        try:
+            found = latest_changeset(root, ref)
+        except TfError as exc:
+            raise CompareError(f"{arg} {ref[:100]!r} is unknown in repository {repo_id!r}: {exc}") from exc
+        if found is None:
+            raise CompareError(f"{arg} {ref[:100]!r} names no changeset in repository {repo_id!r}")
+        versions.append(found)
+    base, head = versions
+    since = min(base, head)
+    changes: list[FileChange] = []
+    if head > since:
+        try:
+            server_root = server_path(root)
+            changesets = read_history(root, since + 1, head)
+        except TfError as exc:
+            raise CompareError(f"tf failed while comparing {base_ref!r} and {head_ref!r}: {exc}") from exc
+        if server_root is None:
+            raise CompareError(f"tf info names no server path for repository {repo_id!r}")
+        first: dict[str, str] = {}
+        latest: dict[str, tuple[str, str]] = {}
+        for changeset in changesets:
+            for kinds, item in changeset.items:
+                rel = repo_relative(server_root, item)
+                if rel is None or item.endswith("/"):
+                    continue
+                first.setdefault(rel, kinds.lower())
+                latest[rel] = (kinds.lower(), item)
+
+        def missing(message: str) -> Exception:
+            return CompareError(f"tf could not read {message}")
+
+        for rel in sorted(latest):
+            kinds, item = latest[rel]
+            added = any(word in first[rel] for word in ("add", "branch", "undelete")) or (
+                "rename" in first[rel] and "source rename" not in first[rel])
+            removed = "delete" in kinds
+            if added and removed:
+                continue
+            status = "added" if added else "removed" if removed else "modified"
+            changes.append(FileChange(
+                rel, status, None,
+                None if added else _TfvcBlob(root, item, since, missing),
+                None if removed else _TfvcBlob(root, item, head, missing),
+            ))
+    yield RefComparison(
+        repo=None, base_ref=base_ref, head_ref=head_ref,
+        base_commit=SimpleNamespace(hexsha=f"C{base}"), head_commit=SimpleNamespace(hexsha=f"C{head}"),
+        merge_base=SimpleNamespace(hexsha=f"C{since}"), changes=changes, deadline=deadline, clock=clock,
+    )
+
+
+# --- provider ------------------------------------------------------------------
+
+
+def _relevant(path: Path) -> bool:
+    """A get or check-in rewrites the workspace's version files; an edit only
+    the pending changes (`pendingchanges.tf1`), which says nothing of history."""
+    return not path.name.lower().startswith("pendingchanges")
+
+
+class TfvcProvider:
+    kind = TFVC
+
+    def sync_history(self, engine, registry, repo_id: str, **kwargs) -> dict:
+        return sync_tfvc_history(engine, registry, repo_id, **kwargs)
+
+    def iter_changes(self, root: Path, since: str | None = None) -> Iterator[Change]:
+        latest = latest_changeset(root)
+        if latest is None:
+            return
+        first = _changeset_id(since)
+        if first is not None and first >= latest:
+            return
+        server_root = server_path(root)
+        if server_root is None:
+            raise TfError(f"tf info names no server path for {root}")
+        yield from to_changes(read_history(root, None if first is None else first + 1, latest), server_root)
+
+    def state_watch(self, root: Path) -> StateWatch | None:
+        """A local workspace's `$tf` folder (its own files); a server
+        workspace has nothing to watch."""
+        folder = admin_dir(root)
+        return None if folder is None else StateWatch(((folder, False),), _relevant)
+
+    def open_comparison(self, root: Path, repo_id: str, base_ref: str, head_ref: str, **kwargs):
+        return open_tfvc_comparison(root, repo_id, base_ref, head_ref, **kwargs)

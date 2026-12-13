@@ -42,7 +42,7 @@ def _sync_logs(caplog, result, initial=None):
         between_chunks()
         return result
 
-    with patch("devgraph.agent.headless.sync_git_history", side_effect=sync), \
+    with patch("devgraph.agent.headless.sync_history", side_effect=sync), \
          caplog.at_level("DEBUG", logger="devgraph.agent.headless"):
         agent._on_git_state_changed("r")
     # The sync yields the repository's batch lock between its writes.

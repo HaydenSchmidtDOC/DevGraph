@@ -14,8 +14,14 @@ count, never git's index: a file added with `git add -f` that a pattern
 matches stays ignored. Patterns are matched as git's wildmatch matches them
 (a malformed one matches nothing), ignoring case on Windows and macOS.
 
+TFVC's `.tfignore` files count the same way, each translated to these rules
+(`tfignore_as_gitignore`): a pattern applies in its folder and every folder
+below unless it starts with `\\`, `!` negates, `*` and `?` are wildcards and
+`\\` separates folders. A folder's `.tfignore` rules come after its
+`.gitignore` rules.
+
 Parsed files are cached by path and re-read when their stat changes, so an
-edited `.gitignore` takes effect on the next check.
+edited `.gitignore` or `.tfignore` takes effect on the next check.
 """
 
 from __future__ import annotations
@@ -28,6 +34,9 @@ from pathlib import Path
 from typing import NamedTuple
 
 GITIGNORE = ".gitignore"
+TFIGNORE = ".tfignore"
+#: The ignore files a folder may hold, in the order their rules apply.
+IGNORE_FILES = (GITIGNORE, TFIGNORE)
 
 
 class Rule(NamedTuple):
@@ -247,9 +256,32 @@ def matches(chain: Chain, rel: str, is_dir: bool) -> bool:
     return ignored
 
 
+def tfignore_as_gitignore(text: str) -> str:
+    """A `.tfignore` file's patterns as `.gitignore` lines: `\\` becomes `/`, a
+    leading one anchors the pattern to the file's folder, and any other
+    pattern holding a `/` matches at any depth below it (`**/`), as TFVC's do."""
+    lines = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        negated = line.startswith("!")
+        pattern = line[1:] if negated else line
+        pattern = pattern.replace("\\", "/")
+        if not pattern.startswith("/") and "/" in pattern.rstrip("/"):
+            pattern = "**/" + pattern
+        lines.append(("!" if negated else "") + pattern)
+    return "\n".join(lines)
+
+
 def rules_in(folder: Path) -> list[Rule]:
-    """The rules of `folder`'s .gitignore: none when it has none or it can't be read."""
-    path = os.path.join(folder, GITIGNORE)
+    """The rules of `folder`'s .gitignore, then its .tfignore: none when it has
+    neither or they can't be read."""
+    return _file_rules(folder, GITIGNORE) + _file_rules(folder, TFIGNORE)
+
+
+def _file_rules(folder: Path, name: str) -> list[Rule]:
+    path = os.path.join(folder, name)
     try:
         st = os.stat(path)
     except OSError:
@@ -261,7 +293,8 @@ def rules_in(folder: Path) -> list[Rule]:
         return cached[1]
     try:
         with open(path, "rb") as f:
-            rules = parse(f.read().decode("utf-8", errors="replace"))
+            text = f.read().decode("utf-8", errors="replace")
+        rules = parse(tfignore_as_gitignore(text) if name == TFIGNORE else text)
     except OSError:  # a folder, or unreadable
         rules = []
     _cache[path] = (stamp, rules)

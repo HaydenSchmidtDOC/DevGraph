@@ -1,0 +1,14 @@
+Local information:
+  Local path : C:\work\Demo
+  Server path: $/Demo/Main
+  Changeset  : 3
+  Change     : none
+  Type       : folder
+Server information:
+  Server path  : $/Demo/Main
+  Changeset    : 3
+  Deletion ID  : 0
+  Lock         : none
+  Lock owner   :
+  Last modified: Monday, March 4, 2024 12:45:00 PM
+  Type         : folder

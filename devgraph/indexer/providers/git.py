@@ -10,7 +10,8 @@ A schema relationship with `provider: git` takes `git: {kind, min_count}`:
 
 The provider reads history only through a neutral change stream, `Change`
 `(change_id, timestamp, author, paths)`, so another source-control provider
-can feed it the same way. Edges are rebuilt whole per repository (on a full
+can feed it the same way: a TFVC workspace's changesets come from its
+`SourceControlProvider.iter_changes` (devgraph/source_control/). Edges are rebuilt whole per repository (on a full
 scan and after each history sync) and tagged `extractor = "git"`.
 """
 
@@ -20,6 +21,7 @@ import logging
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from datetime import datetime
 from itertools import combinations
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -91,6 +93,29 @@ def iter_git_changes(root: Path, since: str | None = None, max_count: int = MAX_
         repo.close()
 
 
+def iter_changes(root: Path, max_count: int = MAX_CHANGES) -> Iterator[Change]:
+    """The history of whichever source control `root` is under, newest first:
+    git's commits, or a TFVC workspace's changesets; nothing for neither, or
+    when tf.exe can't read them."""
+    from devgraph.source_control import TFVC, detect
+
+    if (Path(root) / ".git").exists():
+        yield from iter_git_changes(root, max_count=max_count)
+        return
+    if detect(Path(root)) != TFVC:
+        return
+    from devgraph.source_control.tfvc import TfError, TfvcProvider
+
+    try:
+        changes = list(TfvcProvider().iter_changes(Path(root)))
+    except TfError as exc:
+        logger.warning("no TFVC history for the git relationships of %s: %s", root, exc)
+        return
+    for change in reversed(changes[-max_count:]):
+        yield Change(change.change_id, int(datetime.fromisoformat(change.timestamp).timestamp()), change.author,
+                     tuple(sorted(change.paths)))
+
+
 def co_change_counts(changes: Iterable[Change], known: set[str]) -> Counter[tuple[str, str]]:
     counts: Counter[tuple[str, str]] = Counter()
     for change in changes:
@@ -132,7 +157,7 @@ def sync(engine: Any, repo_id: str, repo_root: Path, effective: EffectiveSchema,
     specs = git_spec(effective)
     if not specs:
         return 0
-    stream = list(changes if changes is not None else iter_git_changes(repo_root))
+    stream = list(changes if changes is not None else iter_changes(repo_root))
     rels = build_edges(specs, repo_id, stream, files)
     for spec in specs:
         engine.delete_relationship_type(repo_id, spec.type)

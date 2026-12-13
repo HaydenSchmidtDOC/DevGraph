@@ -1,0 +1,19 @@
+Changeset: 3
+User: Ana Example
+Date: Monday, March 4, 2024 12:45:00 PM
+
+Comment:
+  Drop the readme line
+
+Items:
+  edit $/Demo/Main/README.md
+
+Work Items:
+  ID     Type        State   Assigned To   Title
+  ------ ----------- ------- ------------- ------------------------------
+  4711   Bug         Active  Ben Example   Readme claims too much
+  4712   Task        Closed  Ana Example   Trim docs
+
+Check-in Notes:
+  Code Reviewer:
+    Ben Example
