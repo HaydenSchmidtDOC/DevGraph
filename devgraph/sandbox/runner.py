@@ -14,6 +14,7 @@ its kind, so one file's or call's failure never aborts more than itself.
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import logging
@@ -36,13 +37,18 @@ DEFAULT_TIMEOUT_S = 5.0
 DEFAULT_MAX_ROWS = 1000
 START_TIMEOUT_S = 120.0
 
+#: The files the Containerfile copies into the image (its whole build context).
+_IMAGE_FILES = ("scan.py", "worker.py")
+
 _CONTAINERFILE = f"""\
 FROM {BASE_IMAGE}
-COPY --chmod=0444 scan.py worker.py /sandbox/
+COPY --chmod=0444 {" ".join(_IMAGE_FILES)} /sandbox/
 USER 65534:65534
 WORKDIR /sandbox
 ENTRYPOINT ["python", "-E", "-s", "-S", "-B", "/sandbox/worker.py"]
 """
+#: The image label recording which sources it was built from.
+SOURCE_LABEL = "devgraph.sandbox.source"
 
 
 class SandboxError(Exception):
@@ -183,23 +189,45 @@ def podman_command(podman: str, name: str, controllers: set[str]) -> list[str]:
     ]
 
 
-def _image_exists(podman: str) -> bool:
-    return subprocess.run([podman, "image", "exists", IMAGE], capture_output=True, check=False).returncode == 0
-
-
-def build_image(podman: str) -> None:
-    """Build the sandbox image from the base Python image and this package's scan.py and worker.py."""
+def image_source() -> str:
+    """A hash of everything the image is built from: the Containerfile and every file it copies."""
     here = Path(__file__).resolve().parent
+    digest = hashlib.sha256(_CONTAINERFILE.encode("utf-8"))
+    for name in _IMAGE_FILES:
+        digest.update(b"\0" + name.encode() + b"\0" + (here / name).read_bytes())
+    return digest.hexdigest()[:16]
+
+
+def image_state(podman: str) -> str:
+    """`current`, `stale` (built from other sources) or `missing`; SandboxUnavailable when Podman can't say."""
+    result = subprocess.run(
+        [podman, "image", "inspect", IMAGE, "--format", f'{{{{index .Labels "{SOURCE_LABEL}"}}}}'],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        if subprocess.run([podman, "image", "exists", IMAGE], capture_output=True, check=False).returncode == 1:
+            return "missing"
+        raise SandboxUnavailable(f"could not inspect the sandbox image {IMAGE}: {result.stderr.strip()[-300:]}")
+    return "current" if result.stdout.strip() == image_source() else "stale"
+
+
+def build_image(podman: str) -> str:
+    """Build the sandbox image from the base Python image and this package's scan.py and worker.py;
+    returns the source hash it is labelled with."""
+    here = Path(__file__).resolve().parent
+    source = image_source()
     with tempfile.TemporaryDirectory(prefix="devgraph-sandbox-") as build:
-        for name in ("scan.py", "worker.py"):
+        for name in _IMAGE_FILES:
             Path(build, name).write_bytes((here / name).read_bytes())
         Path(build, "Containerfile").write_text(_CONTAINERFILE, encoding="utf-8")
         result = subprocess.run(
-            [podman, "build", "-t", IMAGE, "-f", str(Path(build, "Containerfile")), build],
+            [podman, "build", "-t", IMAGE, "--label", f"{SOURCE_LABEL}={source}",
+             "-f", str(Path(build, "Containerfile")), build],
             capture_output=True, text=True, check=False, timeout=START_TIMEOUT_S * 5,
         )
     if result.returncode != 0:
         raise SandboxUnavailable(f"could not build the sandbox image {IMAGE}: {result.stderr.strip()[-500:]}")
+    return source
 
 
 def unavailable_reason() -> str | None:
@@ -227,7 +255,7 @@ def default_runner() -> SandboxRunner | None:
         if podman is None:
             return None
         podman = str(podman)
-        if not _image_exists(podman):
+        if image_state(podman) != "current":  # missing, or built by another DevGraph version
             build_image(podman)
         name = f"{CONTAINER_PREFIX}-{os.getpid()}-{next(_counter)}"
         worker = WorkerProcess(podman_command(podman, name, _cgroup_controllers(podman)), on_kill=[podman, "rm", "-f", name])
