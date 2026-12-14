@@ -1217,9 +1217,25 @@ def _script_findings(repos: list[Any], engine: Any = None, sandbox: bool = False
             findings.append({"repo_id": "sandbox", "status": "warning", "failed": False,
                              "detail": reason})
         else:
-            findings.append({"repo_id": "sandbox", "status": "valid", "failed": False, "detail": "Podman available"})
+            findings.append(_sandbox_image_finding())
     return findings
 
+
+def _sandbox_image_finding() -> dict[str, Any]:
+    """Whether the sandbox image is built from this DevGraph's sources (a missing or stale one is
+    rebuilt on the next script run, so it is a warning, not a failure)."""
+    from devgraph.sandbox.runner import IMAGE, SandboxUnavailable, image_state
+
+    rebuild = "it is rebuilt when a script next runs, or run `devgraph config scripts build-image`"
+    try:
+        state = image_state(str(resolve_podman()))
+    except SandboxUnavailable as exc:
+        return {"repo_id": "sandbox", "status": "warning", "failed": False,
+                "detail": f"Podman available, but {exc}"}
+    if state == "current":
+        return {"repo_id": "sandbox", "status": "valid", "failed": False, "detail": "Podman available; sandbox image current"}
+    why = "missing" if state == "missing" else "stale (built from another DevGraph version's sandbox)"
+    return {"repo_id": "sandbox", "status": "warning", "failed": False, "detail": f"sandbox image {IMAGE} is {why}; {rebuild}"}
 
 def _stale_schema_objects(engine: Any, repos: list[Any]) -> list[Any]:
     """Generated constraints/indexes no repository uses (schema_constraints.stale_generated_objects),
@@ -3188,6 +3204,23 @@ def config_scripts_untrust(
     console.print(f"[green][OK][/green] Revoked trust in {escape(', '.join(revoked))} for {escape(record.repo_id)}.",
                   soft_wrap=True)
 
+
+
+@scripts_app.command("build-image")
+def config_scripts_build_image() -> None:
+    """Build (or rebuild) the devgraph-sandbox image scripts run in. Also done on first use and after an upgrade."""
+    from devgraph.sandbox.runner import IMAGE, SandboxUnavailable, build_image
+
+    podman = resolve_podman()
+    if podman is None:
+        console.print("[red][X][/red] the script sandbox needs Podman, which was not found", soft_wrap=True)
+        raise typer.Exit(code=1)
+    try:
+        source = build_image(str(podman))
+    except SandboxUnavailable as exc:
+        console.print(f"[red][X][/red] {escape(str(exc))}", soft_wrap=True)
+        raise typer.Exit(code=1) from None
+    console.print(f"[green][OK][/green] Built {escape(IMAGE)} (sources {escape(source)}).", highlight=False, soft_wrap=True)
 
 tools_app = typer.Typer(
     help="List, add, edit, delete or reset tools: a repository's devgraph.tools.yaml, or with --global the user's global tools.",

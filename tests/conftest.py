@@ -158,10 +158,22 @@ def _fail_neo4j_skip(report, required):
         report.longrepr = f"Neo4j required (DEVGRAPH_REQUIRE_NEO4J) but the test skipped: {reason}"
 
 
+def _fail_podman_skip(report, required):
+    """Turn a skip whose reason mentions Podman into a failure when DEVGRAPH_REQUIRE_PODMAN
+    is set (CI's sandbox job), so the live container tests can't pass by skipping."""
+    if not (required and report.skipped and isinstance(report.longrepr, tuple)):
+        return
+    reason = str(report.longrepr[2])
+    if "podman" in reason.lower():
+        report.outcome = "failed"
+        report.longrepr = f"Podman required (DEVGRAPH_REQUIRE_PODMAN) but the test skipped: {reason}"
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
     _fail_neo4j_skip(outcome.get_result(), _neo4j_required())
+    _fail_podman_skip(outcome.get_result(), bool(os.environ.get("DEVGRAPH_REQUIRE_PODMAN")))
 
 
 @pytest.fixture(autouse=True)
