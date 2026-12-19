@@ -1114,7 +1114,7 @@ def _map_methods(node: Node, source: bytes) -> list[str]:
     if node.type in ("array_creation_expression", "implicit_array_creation_expression"):
         node = next((c for c in node.named_children if c.type == "initializer_expression"), node)
     if node.type == "element_binding_expression":  # `["GET"]`, as the grammar reads a collection expression
-        items = [arg.named_children[-1] for arg in node.named_children if arg.type == "argument"]
+        items = [arg.children[-1] for arg in node.named_children if arg.type == "argument" and arg.children]
     elif node.type in ("initializer_expression", "collection_expression"):
         items = node.named_children
     else:
@@ -1267,7 +1267,7 @@ def _aspnet_routes(
                 return ("root", "")
             if method == "MapGroup":
                 arguments = node.child_by_field_name("arguments")
-                args = [a.named_children[-1] for a in arguments.named_children if a.type == "argument"] \
+                args = [a.children[-1] for a in arguments.named_children if a.type == "argument" and a.children] \
                     if arguments is not None else []
                 mounted = _string_literal(args[0], source) if args else None
                 parent = kind(inner, node, depth + 1)
@@ -1284,7 +1284,7 @@ def _aspnet_routes(
         if func is None or func.type != "member_access_expression" or arguments is None:
             continue
         receiver, method = func.child_by_field_name("expression"), func.child_by_field_name("name")
-        values = [arg.named_children[-1] for arg in arguments.named_children if arg.type == "argument"]
+        values = [arg.children[-1] for arg in arguments.named_children if arg.type == "argument" and arg.children]
         verb = _MAP_CALLS.get(_text(method, source)) if method is not None else None
         verbs = [verb]
         if method is not None and _text(method, source) == "MapMethods" and len(values) == 3:
