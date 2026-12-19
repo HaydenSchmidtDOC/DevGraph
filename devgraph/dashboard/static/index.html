@@ -1033,8 +1033,10 @@ const BUILTIN_NODE_TYPES = [
   { id:"Commit",           cat:"phase3",       count:null },
   { id:"PullRequest",      cat:"phase3",       count:null },
   { id:"Issue",            cat:"phase3",       count:null },
+  { id:"Package",          cat:"package",      count:null },
+  { id:"Advisory",         cat:"package",      count:null },
 ];
-const BUILTIN_REL_TYPES = ["CONTAINS","CALLS","IMPORTS","USES","RUNS","WRITES_TO","READS_FROM","IMPLEMENTS","DEPENDS_ON","EXTENDS","SATISFIES","DOCUMENTED_BY","DECIDED_BY","SUPERSEDES","MENTIONS","MODIFIES","RESOLVES","REFERENCES"];
+const BUILTIN_REL_TYPES = ["CONTAINS","CALLS","IMPORTS","USES","RUNS","WRITES_TO","READS_FROM","IMPLEMENTS","DEPENDS_ON","EXTENDS","SATISFIES","DOCUMENTED_BY","DECIDED_BY","SUPERSEDES","MENTIONS","MODIFIES","RESOLVES","REFERENCES","AFFECTED_BY"];
 const NODE_TYPES = BUILTIN_NODE_TYPES.map(t => ({ ...t }));
 const REL_TYPES = [...BUILTIN_REL_TYPES];
 /* project relationship type -> its display colour, from the same payload */
@@ -1056,6 +1058,7 @@ const CAT_COLORS = {
   cache:       "#c084fc",
   phase2:      "#9299a6",
   phase3:      "#6b7280",
+  package:     "#14b8a6",
 };
 function catColor(cat) { return CAT_COLORS[cat] || "#8a8f98"; }
 /* Community colours for the "Color by community" toggle. Defined here, ahead
@@ -4200,14 +4203,14 @@ const CONFIG_FORM_FIELDS = {
   source: ["provider", "kind"],
   docs_source: ["provider", "paths", "where", "fields"],
   condition: ["field", "is", "starts_with", "contains", "like"],
-  relationship: ["type", "from", "to", "provider", "custom", "git", "ast", "field", "color"],
+  relationship: ["type", "from", "to", "provider", "custom", "git", "ast", "manifest", "field", "color"],
   custom: ["name", "params", "script", "paths", "reads"],
   parameter_types: ["string", "integer", "float", "boolean"],
   metadata_types: ["string", "integer", "float", "boolean"],
   filesystem_kinds: ["file", "folder"],
   condition_operators: ["is", "starts_with", "contains", "like"],
   source_providers: ["filesystem", "docs", "custom"],
-  relationship_providers: ["builtin", "custom", "filesystem", "docs", "git", "ast"],
+  relationship_providers: ["builtin", "custom", "filesystem", "docs", "git", "ast", "manifest"],
 };
 /* the validators' patterns (used as fullmatch) and limits, for advisory hints only */
 const CONFIG_FORM_LIMITS = {
@@ -5076,7 +5079,7 @@ function renderConfigForm(edit) {
           "The name before the colon at the top of each file whose value names the target, for example service.");
       }
     };
-    /* git and ast relationships, and scripted custom ones, carry a block the form doesn't edit: YAML only */
+    /* git, ast and manifest relationships, and scripted custom ones, carry a block the form doesn't edit: YAML only */
     configFormField(box, "provider", "Provider", configFormSelect(CONFIG_FORM_FIELDS.relationship_providers.filter(p => names[p]).map(p => [p, names[p]]), f.provider, [],
       v => { f.provider = v; fillProvider(); configFormChanged(); }));
     box.appendChild(holder);

@@ -52,7 +52,7 @@ const topologySrc = grab(/^async function loadTopologyCounts\(/m, "\n}");
 
 /* Today's built-in lists, frozen here as the snapshot a repo with no schema
    file must still reproduce: same labels in the same order, same categories,
-   same colours, same 18 relationship types. Container (graph/schema.py's
+   same colours, same 19 relationship types. Container (graph/schema.py's
    second label) shares the repo category, after Repository, so a demo node
    that only carries a category still resolves to Repository. */
 const SNAPSHOT_NODES = [
@@ -60,21 +60,22 @@ const SNAPSHOT_NODES = [
   ["Function", "function"], ["Endpoint", "endpoint"], ["Database", "database"],
   ["VectorStore", "vectorstore"], ["Queue", "queue"], ["Cache", "cache"], ["Requirement", "phase2"],
   ["DesignDecision", "phase2"], ["ArchitectureNote", "phase2"], ["Document", "phase2"],
-  ["Commit", "phase3"], ["PullRequest", "phase3"], ["Issue", "phase3"],
+  ["Commit", "phase3"], ["PullRequest", "phase3"], ["Issue", "phase3"], ["Package", "package"],
+  ["Advisory", "package"],
 ];
 const SNAPSHOT_COLORS = {
   repo: "#b7b3ff", service: "#7c8dff", module: "#22c3e6", class: "#22c55e", function: "#a3e635",
   endpoint: "#fbbf24", database: "#f0813c", vectorstore: "#dc2626", queue: "#e0559e", cache: "#c084fc",
-  phase2: "#9299a6", phase3: "#6b7280",
+  phase2: "#9299a6", phase3: "#6b7280", package: "#14b8a6",
 };
 const SNAPSHOT_RELS = ["CONTAINS", "CALLS", "IMPORTS", "USES", "RUNS", "WRITES_TO", "READS_FROM",
   "IMPLEMENTS", "DEPENDS_ON", "EXTENDS", "SATISFIES", "DOCUMENTED_BY", "DECIDED_BY", "SUPERSEDES",
-  "MENTIONS", "MODIFIES", "RESOLVES", "REFERENCES"];
+  "MENTIONS", "MODIFIES", "RESOLVES", "REFERENCES", "AFFECTED_BY"];
 
 // What the backend actually serves for built-ins: graph/schema.py's BUILTIN_LABELS order.
 const BACKEND_LABELS = ["Repository", "Container", "Service", "Module", "Class", "Function", "Endpoint",
   "Database", "VectorStore", "Queue", "Cache", "Requirement", "DesignDecision", "ArchitectureNote", "Document",
-  "Commit", "PullRequest", "Issue"];
+  "Commit", "PullRequest", "Issue", "Package", "Advisory"];
 // graph/schema.py's INTERNAL_NODE_PROPERTIES and INTERNAL_EDGE_PROPERTIES, as the schema route serves them.
 const HIDDEN = ["claims", "extractor", "name_ref_sources", "name_ref_targets", "name_refs", "origins"];
 const builtins = () => BACKEND_LABELS.map((label, i) => ({ label, origin: "builtin", color: null, count: i }));
@@ -202,7 +203,7 @@ const hintShown = () => els.schemaPendingHint.style.display !== "none";
   api.renderTypeLists();
   check("before any schema loads the rows are today's 18 labels",
     JSON.stringify(rowLabels()) === JSON.stringify(SNAPSHOT_NODES.map(n => n[0])), JSON.stringify(rowLabels()));
-  check("...and today's 18 relationship chips",
+  check("...and today's 19 relationship chips",
     JSON.stringify(chipTypes()) === JSON.stringify(SNAPSHOT_RELS), JSON.stringify(chipTypes()));
 
   // 1. boot: the schema for the selected repo is fetched and rendered
@@ -311,7 +312,7 @@ const hintShown = () => els.schemaPendingHint.style.display !== "none";
     SNAPSHOT_NODES.every(([label, cat]) => rowFor(label).dataset.cat === cat &&
       rowFor(label).style._props["--dotcolor"] === SNAPSHOT_COLORS[cat]),
     JSON.stringify(rows().map(r => [r.dataset.label, r.dataset.cat, r.style._props["--dotcolor"]])));
-  check("...and today's 18 relationship types",
+  check("...and today's 19 relationship types",
     JSON.stringify(chipTypes()) === JSON.stringify(SNAPSHOT_RELS), JSON.stringify(chipTypes()));
   check("no user category is left in the colour table",
     !Object.keys(api.CAT_COLORS).some(k => k.startsWith("user:")), JSON.stringify(api.CAT_COLORS));
