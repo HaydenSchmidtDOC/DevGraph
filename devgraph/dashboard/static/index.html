@@ -1034,8 +1034,9 @@ const BUILTIN_NODE_TYPES = [
   { id:"PullRequest",      cat:"phase3",       count:null },
   { id:"Issue",            cat:"phase3",       count:null },
   { id:"Package",          cat:"package",      count:null },
+  { id:"Advisory",         cat:"package",      count:null },
 ];
-const BUILTIN_REL_TYPES = ["CONTAINS","CALLS","IMPORTS","USES","RUNS","WRITES_TO","READS_FROM","IMPLEMENTS","DEPENDS_ON","EXTENDS","SATISFIES","DOCUMENTED_BY","DECIDED_BY","SUPERSEDES","MENTIONS","MODIFIES","RESOLVES","REFERENCES"];
+const BUILTIN_REL_TYPES = ["CONTAINS","CALLS","IMPORTS","USES","RUNS","WRITES_TO","READS_FROM","IMPLEMENTS","DEPENDS_ON","EXTENDS","SATISFIES","DOCUMENTED_BY","DECIDED_BY","SUPERSEDES","MENTIONS","MODIFIES","RESOLVES","REFERENCES","AFFECTED_BY"];
 const NODE_TYPES = BUILTIN_NODE_TYPES.map(t => ({ ...t }));
 const REL_TYPES = [...BUILTIN_REL_TYPES];
 /* project relationship type -> its display colour, from the same payload */

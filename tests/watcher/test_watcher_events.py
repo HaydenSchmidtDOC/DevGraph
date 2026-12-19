@@ -533,3 +533,19 @@ def test_a_gitignore_inside_an_ignored_folder_is_not_queued(h, root):
     h.send(FileModifiedEvent(h.p(".mypy_cache/.gitignore")))
     h.handler.flush()
     assert h.batches == []
+
+
+def test_a_restore_output_is_queued_from_its_ignored_build_folder(root):
+    # obj/ is build output beside a project and .gitignored, yet its restore
+    # output is queued: index_paths reads its project again (indexer/manifests/).
+    harness = Harness(root)
+    for rel in ("src/App/App.csproj", "src/App/obj/project.assets.json", "src/App/obj/App.nuget.g.props",
+                "skipped/App/App.csproj", "skipped/App/obj/project.assets.json"):
+        _write(root / rel)
+    (root / ".gitignore").write_text("obj/\nskipped/\n")
+    handler = _RepoEventHandler(
+        "repo", root, 500, lambda *a: None, timer_factory=lambda *a: FakeTimer(*a), batch_lock=threading.Lock(),
+    )
+    assert handler._queue_rel(harness.p("src/App/obj/project.assets.json")) == "src/App/obj/project.assets.json"
+    assert handler._queue_rel(harness.p("src/App/obj/App.nuget.g.props")) is None
+    assert handler._queue_rel(harness.p("skipped/App/obj/project.assets.json")) is None

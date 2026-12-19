@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 
 from devgraph.indexer.manifests import (
+    NONE_ENABLED,
     Dependency,
+    Options,
     RepoFiles,
     informed_manifests,
     is_manifest_input,
@@ -17,7 +19,7 @@ from devgraph.indexer.manifests import (
 )
 from devgraph.indexer.manifests import nuget
 
-NUGET = frozenset({"nuget"})
+NUGET = {"nuget": Options()}
 
 
 def write(root: Path, rel: str, text: str) -> None:
@@ -56,11 +58,11 @@ def test_routing_names():
     assert manifest_ecosystem("Tools.FSPROJ", NUGET) == "nuget"
     assert manifest_ecosystem("Old.vbproj", NUGET) == "nuget"
     assert manifest_ecosystem("packages.config", NUGET) == "nuget"
-    assert manifest_ecosystem("Shop.Api.csproj", frozenset()) is None
+    assert manifest_ecosystem("Shop.Api.csproj", NONE_ENABLED) is None
     assert manifest_ecosystem("app.config", NUGET) is None
     for name in ("Directory.Packages.props", "Directory.Build.props", "packages.lock.json", "packages.Shop.Api.lock.json"):
         assert is_manifest_input(name, NUGET)
-        assert not is_manifest_input(name, frozenset())
+        assert not is_manifest_input(name, NONE_ENABLED)
     assert not is_manifest_input("package-lock.json", NUGET)
 
 
@@ -213,7 +215,8 @@ def test_manifest_nodes_shape():
     ])
     assert nodes == [
         {"label": "Module", "repo_id": "r", "name": "App/App.csproj",
-         "properties": {"source_file": "App/App.csproj", "ecosystem": "nuget"}},
+         # without the advisories option, audit is null: a value an earlier index wrote is removed
+         "properties": {"source_file": "App/App.csproj", "ecosystem": "nuget", "audit": None, "audit_mode": None}},
         {"label": "Package", "repo_id": "r", "name": "pkg:nuget/acme.logging@2.1.0", "properties": {
             "source": "App/App.csproj", "ecosystem": "nuget", "package": "Acme.Logging", "version": "2.1.0"}},
         {"label": "Package", "repo_id": "r", "name": "pkg:nuget/acme.http", "properties": {
@@ -239,4 +242,4 @@ def test_inputs_inform_the_projects_they_reach():
     }
     assert informed_manifests(["App/packages.lock.json"], known, NUGET) == {"App/App.csproj"}
     assert informed_manifests(["App/App.cs"], known, NUGET) == set()
-    assert informed_manifests(["App/packages.lock.json"], known, frozenset()) == set()
+    assert informed_manifests(["App/packages.lock.json"], known, NONE_ENABLED) == set()

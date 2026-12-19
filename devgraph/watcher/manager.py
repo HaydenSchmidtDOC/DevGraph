@@ -32,6 +32,7 @@ from watchdog.observers.api import ObservedWatch
 from devgraph.config import get_settings
 from devgraph.indexer.dispatch import is_ignored_path
 from devgraph.indexer.gitignore import IGNORE_FILES, is_gitignored
+from devgraph.indexer.manifests import is_restore_output
 from devgraph.indexer.walk import (
     _junction_inside,
     forget_manifests,
@@ -1470,7 +1471,17 @@ class _RepoEventHandler(FileSystemEventHandler):
         inside the repository, not the root itself, and not ignored (by name
         or by a .gitignore, as the walk ignores it)."""
         rel = self._rel(raw)
-        if rel is None or not rel.parts or is_ignored_path(rel, self._repo_root):
+        if rel is None or not rel.parts:
+            return None
+        project = rel.parent.parent
+        if is_restore_output(rel.as_posix()) and not (project.parts and (
+            is_ignored_path(project, self._repo_root)
+            or is_gitignored(self._repo_root, project.as_posix(), is_dir=True)
+        )):
+            # A package restore's output, in a build folder: index_paths reads
+            # its project again when the schema's manifest options want it.
+            return rel.as_posix()
+        if is_ignored_path(rel, self._repo_root):
             return None
         # A .gitignore passes even when it ignores itself (its change is what
         # makes RepoSync catch up), unless its folder is ignored, as a tool

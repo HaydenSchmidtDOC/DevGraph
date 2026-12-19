@@ -24,6 +24,7 @@ from neo4j.exceptions import Neo4jError, ServiceUnavailable, SessionExpired, Tra
 from neo4j.graph import Node, Relationship
 
 from devgraph.graph.schema import (
+    ADVISORY_RELATIONSHIP,
     BUILTIN_EXTRACTOR_PREFIX,
     CLAIMED_LABELS,
     DATASTORE_LABELS,
@@ -289,6 +290,7 @@ def _delete_by_source_file_tx(tx, repo_id: str, file_name: str) -> None:
     # Every claim is read, not the record: deletes are rare, and so a claim
     # a record lost goes with its file.
     recorded = None
+    _unclaim_advisory_edges_tx(tx, repo_id, file_name, _recorded_claims(tx, repo_id, file_name))
     _unclaim_foreign_sources_tx(tx, repo_id, file_name)
     if file_name.endswith(SERVICE_API_SUFFIXES):
         _unclaim_service_api_edges_tx(tx, repo_id, file_name, recorded)
@@ -339,6 +341,23 @@ _UNCLAIM_EDGE = (
     "FOREACH (_ IN CASE WHEN size(left) = 0 THEN [1] ELSE [] END | DELETE r) "
     "FOREACH (_ IN CASE WHEN size(left) > 0 THEN [1] ELSE [] END | SET r.origins = left)"
 )
+
+# The AFFECTED_BY edges a package manifest writes go out of the Packages it
+# claims, which it doesn't own: unclaimed from the Packages its Module recorded
+# claiming, so an advisory a new restore no longer reports goes even while
+# another manifest keeps the Package (indexer/manifests/).
+_UNCLAIM_ADVISORY_EDGES_CYPHER = (
+    f"MATCH (p:{ADVISORY_RELATIONSHIP[1]})-[r:{ADVISORY_RELATIONSHIP[0]}]->() "
+    f"USING INDEX SEEK p:{ADVISORY_RELATIONSHIP[1]}(repo_id, name) "
+    "WHERE p.repo_id = $repo_id AND p.name IN $packages AND $f IN coalesce(r.origins, [$f]) " + _UNCLAIM_EDGE
+)
+
+
+def _unclaim_advisory_edges_tx(tx, repo_id: str, file_name: str, recorded: list[list[str]] | None) -> None:
+    packages = sorted({name for label, name in recorded or [] if label == ADVISORY_RELATIONSHIP[1]})
+    if packages:
+        tx.run(_UNCLAIM_ADVISORY_EDGES_CYPHER, repo_id=repo_id, f=file_name, packages=packages)
+
 
 # Used by _replace_file_nodes_tx, in one scan over the nodes the file owns
 # (`file` for Class/Function, `source_file` or its path as `name` for its
@@ -1363,6 +1382,7 @@ def _replace_file_nodes_tx(
     code = any(node["label"] == "Module" and node["name"] == file_name for node in nodes)
     recorded = _recorded_claims(tx, repo_id, file_name, code)
     _unclaim_foreign_sources_tx(tx, repo_id, file_name)
+    _unclaim_advisory_edges_tx(tx, repo_id, file_name, recorded)
     tx.run(_REPLACE_OWNED_NODES_CYPHER, repo_id=repo_id, f=file_name, keep=keep)
     if service_api:
         _unclaim_service_api_edges_tx(tx, repo_id, file_name, recorded)

@@ -77,6 +77,19 @@ def test_the_inotify_filter_ignores_the_folders_the_walk_skips(tmp_path):
         assert ignored(os.fsencode(tmp_path / rel)) is expected, rel
 
 
+def test_the_inotify_filter_keeps_a_restore_folder_but_not_the_build_output_below_it(tmp_path):
+    from devgraph.watcher.folder_filter import ignored_folder_filter
+
+    # A NuGet restore writes obj/project.assets.json; a build writes below obj/ (indexer/manifests/).
+    _touch(tmp_path, "src/App/App.csproj", "src/App/obj/project.assets.json", "src/App/obj/Debug/x.dll",
+           "src/App/bin/Debug/x.dll", "ignored/App/App.csproj", "ignored/App/obj/project.assets.json")
+    (tmp_path / ".gitignore").write_text("obj/\nignored/\n")
+    ignored = ignored_folder_filter(tmp_path)
+    for rel, expected in (("src/App/obj", False), ("src/App/obj/Debug", True), ("src/App/bin", True),
+                          ("ignored/App/obj", True)):
+        assert ignored(os.fsencode(tmp_path / rel)) is expected, rel
+
+
 def test_is_indexable_file_is_a_file_check_that_never_raises(tmp_path):
     (tmp_path / "a.md").write_text("x")
     (tmp_path / "d").mkdir()

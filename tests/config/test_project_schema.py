@@ -2002,3 +2002,31 @@ def test_starter_header_names_the_manifest_relationship():
     text = project_schema.starter_schema_text()
     header = text[:text.index("version:")]
     assert "provider: manifest" in header and "{ecosystem: nuget}" in header
+
+
+def test_manifest_options_default_off_and_load(tmp_path):
+    write_schema(tmp_path, f"version: 1\nrelationships:\n  - {MANIFEST_REL}\n")
+    (off,) = resolve_effective_schema(tmp_path).relationships
+    assert (off.manifest.advisories, off.manifest.licences) == (False, False)
+    write_schema(tmp_path, "version: 1\nrelationships:\n  - {type: DEPENDS_ON, provider: manifest, from: Module, "
+                 "to: Package, manifest: {ecosystem: nuget, advisories: true, licences: true}}\n")
+    (on,) = resolve_effective_schema(tmp_path).relationships
+    assert (on.manifest.advisories, on.manifest.licences) == (True, True)
+
+
+def test_manifest_options_are_booleans(tmp_path):
+    write_schema(tmp_path, "version: 1\nrelationships:\n  - {type: DEPENDS_ON, provider: manifest, from: Module, "
+                 "to: Package, manifest: {ecosystem: nuget, advisories: \"yes\"}}\n")
+    with pytest.raises(ProjectSchemaError, match="advisories"):
+        load_project_schema(tmp_path)
+
+
+def test_a_declared_advisory_label_or_affected_by_type_is_builtin_now(tmp_path):
+    write_schema(tmp_path, """\
+        version: 1
+        node_types:
+          - {label: Advisory, key: [ghsa], metadata: [{name: ghsa}]}
+    """)
+    with pytest.raises(ProjectSchemaError, match="'Advisory' extends a built-in label"):
+        load_project_schema(tmp_path)
+    assert "AFFECTED_BY" in RELATIONSHIP_TYPES and "Advisory" in NODE_LABELS

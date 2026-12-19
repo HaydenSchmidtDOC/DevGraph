@@ -149,13 +149,11 @@ def _effective_or_none(repo_root: Path) -> EffectiveSchema | None:
         return None
 
 
-def _manifest_ecosystems(effective: EffectiveSchema | None) -> frozenset[str]:
+def _manifest_ecosystems(effective: EffectiveSchema | None) -> manifests.Enabled:
     """The package ecosystems the schema turns on (a `provider: manifest`
-    relationship, indexer/manifests/); none under an invalid schema or
-    `extends: none`."""
-    if effective is None or effective.extends == "none":
-        return frozenset()
-    return frozenset(r.manifest.ecosystem for r in effective.relationships if r.manifest is not None)
+    relationship, indexer/manifests/), with their options; none under an
+    invalid schema or `extends: none`."""
+    return manifests.enabled_by(effective)
 
 
 def _manifest_modules(engine: GraphEngine, repo_id: str) -> dict[str, str]:
@@ -169,7 +167,35 @@ def _manifest_modules(engine: GraphEngine, repo_id: str) -> dict[str, str]:
     return {row["name"]: row["ecosystem"] for row in rows}
 
 
-def _prune_manifests(engine: GraphEngine, repo_id: str, enabled: frozenset[str]) -> None:
+def _restores_due(
+    engine: GraphEngine, repo_id: str, repo_root: Path, enabled: manifests.Enabled, cutoff: int
+) -> set[Path]:
+    """For catch-up, the manifests whose restore output (in a build folder the
+    walk never enters) changed since `cutoff`, or appeared or went since their
+    Module recorded its `audit`, under options that read it."""
+    if not any(options.reads_restore for options in enabled.values()):
+        return set()
+    rows = engine.run_cypher(
+        "MATCH (m:Module) USING INDEX SEEK m:Module(repo_id, name) "
+        "WHERE m.repo_id = $repo_id AND m.name IS NOT NULL AND m.ecosystem IS NOT NULL "
+        "RETURN m.name AS name, m.ecosystem AS ecosystem, m.audit AS audit",
+        {"repo_id": repo_id},
+    )
+    due: set[Path] = set()
+    for row in rows:
+        options = enabled.get(row["ecosystem"])
+        spec = manifests.ECOSYSTEMS.get(row["ecosystem"])
+        output = spec.restore_output(row["name"]) if spec is not None and options and options.reads_restore else None
+        if output is None:
+            continue
+        stamp = _stamp_or_none(repo_root / output)
+        changed = stamp is not None and stamp >= cutoff
+        if changed or (options.advisories and (stamp is None) != (row["audit"] == "not_restored")):
+            due.add(repo_root / row["name"])
+    return due
+
+
+def _prune_manifests(engine: GraphEngine, repo_id: str, enabled: manifests.Enabled) -> None:
     """Remove the manifest Modules of ecosystems no longer turned on, with
     their DEPENDS_ON edges and the Packages only they claimed."""
     for rel, ecosystem in sorted(_manifest_modules(engine, repo_id).items()):
@@ -178,17 +204,24 @@ def _prune_manifests(engine: GraphEngine, repo_id: str, enabled: frozenset[str])
 
 
 def _index_manifest_file(
-    engine: GraphEngine, repo_id: str, repo_root: Path, rel_path: str, ecosystem: str
+    engine: GraphEngine, repo_id: str, repo_root: Path, rel_path: str, ecosystem: str,
+    options: manifests.Options = manifests.Options(),
 ) -> None:
     """Write a manifest's Module, Packages and DEPENDS_ON edges (indexer/manifests/)
     in one replace, so a package it no longer declares goes. One that can't be
-    parsed declares none."""
+    parsed declares none. Under `options`, its restore's advisories and its
+    packages' licences come with them."""
+    spec = manifests.ECOSYSTEMS[ecosystem]
     files = manifests.RepoFiles(repo_root, _max_file_bytes())
-    dependencies = manifests.ECOSYSTEMS[ecosystem].read(files, rel_path)
+    dependencies = spec.read(files, rel_path)
     if dependencies is None:
         logger.warning("%s: %s is not a readable %s manifest; no package dependencies read", repo_id, rel_path, ecosystem)
         dependencies = []
-    nodes, rels = manifests.manifest_nodes(repo_id, rel_path, ecosystem, dependencies)
+    restore = spec.restore(files, rel_path) if options.reads_restore else None
+    nodes, rels = manifests.manifest_nodes(
+        repo_id, rel_path, ecosystem, dependencies, options, restore,
+        lambda package, version: spec.licence(restore, package, version),
+    )
     engine.replace_file_nodes(repo_id, rel_path, nodes, rels)
 
 
@@ -593,7 +626,7 @@ def _max_file_bytes() -> int:
 
 def _skip_reason(
     root_resolved: Path, spellings: list[str], resolved: Path, docs_root: Path | None, mentions_enabled: bool,
-    max_bytes: int, ecosystems: frozenset[str] = frozenset(),
+    max_bytes: int, ecosystems: manifests.Enabled = manifests.NONE_ENABLED,
 ) -> str | None:
     """Why `index_paths` leaves this file out, or None: a .gitignore ignores
     every one of the caller's `spellings` of it (a link is judged by its own
@@ -1112,10 +1145,14 @@ def _index_paths(
     # The package ecosystems turned on, and the manifests whose versions a
     # changed central file or lockfile of the batch decides, read again with it.
     ecosystems = _manifest_ecosystems(effective_now)
-    if ecosystems and any(manifests.is_manifest_input(posixpath.basename(rel), ecosystems) for rel in by_rel_path):
+    if ecosystems and any(manifests.is_manifest_input(rel, ecosystems) for rel in by_rel_path):
         informed = manifests.informed_manifests(sorted(by_rel_path), _manifest_modules(engine, repo_id), ecosystems)
         for rel in sorted(informed - by_rel_path.keys()):
             by_rel_path[rel] = root_resolved / rel
+    # A restore's output sits in an ignored build folder: it only informs its
+    # project (above), and is never a file of the graph itself.
+    for rel in [rel for rel in by_rel_path if manifests.is_restore_output(rel)]:
+        del by_rel_path[rel]
 
     def index_one(rel_path: str, resolved: Path) -> None:
         nonlocal indexed
@@ -1565,7 +1602,7 @@ _CODE_ROUTES = {
 
 
 def _routes(
-    resolved: Path, docs_root: Path | None, mentions_enabled: bool, ecosystems: frozenset[str] = frozenset()
+    resolved: Path, docs_root: Path | None, mentions_enabled: bool, ecosystems: manifests.Enabled = manifests.NONE_ENABLED
 ) -> list[str]:
     """The built-in extractors `_index_single_path` runs on a file, by its
     resolved path (a symlink is routed by its target, as it is keyed): one
@@ -1626,7 +1663,7 @@ def _index_single_path(
     mention_files: list[Path],
     batch_services: set[tuple[str, str, str]],
     mounts: _Mounts,
-    ecosystems: frozenset[str] = frozenset(),
+    ecosystems: manifests.Enabled = manifests.NONE_ENABLED,
 ) -> int:
     """Extract and upsert one file's graph output, routing by name/extension.
 
@@ -1786,7 +1823,7 @@ def _index_single_path(
         indexed += 1
     elif "manifest" in routes:
         ecosystem = manifests.manifest_ecosystem(resolved.name, ecosystems)
-        _index_manifest_file(engine, repo_id, repo_root, rel_path, ecosystem)
+        _index_manifest_file(engine, repo_id, repo_root, rel_path, ecosystem, ecosystems[ecosystem])
         indexed += 1
     return indexed
 
@@ -2545,7 +2582,14 @@ def remove_paths(
     # A deleted central version file or lockfile: the projects it informed are
     # read again without it (index_paths adds them for the gone input).
     ecosystems = _manifest_ecosystems(_effective_or_none(repo_root))
-    gone_inputs = {rel for rel in removed if manifests.is_manifest_input(posixpath.basename(rel), ecosystems)}
+    gone_inputs = {rel for rel in removed if manifests.is_manifest_input(rel, ecosystems)}
+    if any(options.reads_restore for options in ecosystems.values()):
+        # A restore output under a deleted folder (`obj/` cleaned away).
+        for rel, ecosystem in _manifest_modules(engine, repo_id).items():
+            spec = manifests.ECOSYSTEMS.get(ecosystem)
+            output = spec.restore_output(rel) if spec is not None and ecosystem in ecosystems else None
+            if output is not None and any(output == key or output.startswith(key + "/") for key in removed):
+                gone_inputs.add(output)
     if gone_inputs:
         index_paths(
             engine, repo_id, repo_root, {repo_root / rel for rel in gone_inputs}, docs_path=docs_path,
@@ -2722,7 +2766,7 @@ def _would_index(
     mentions_enabled: bool,
     specs: tuple[bool, filesystem.FilesystemSpec | None, docs.DocsSpec | None],
     resolved: Path | None = None,
-    ecosystems: frozenset[str] = frozenset(),
+    ecosystems: manifests.Enabled = manifests.NONE_ENABLED,
 ) -> bool:
     """Whether `index_paths` would write anything for this file: a built-in
     extractor routes it (`_routes`, as `_index_single_path` does), or a
@@ -2868,7 +2912,7 @@ def catch_up(
             resolved = path.resolve()
         except OSError:
             continue  # index_paths skips it too
-        if manifests.is_manifest_input(resolved.name, ecosystems):
+        if manifests.is_manifest_input(rel, ecosystems):
             # A central version file or lockfile has no node: offered when it
             # changed, so index_paths reads the projects it informs again.
             stamp = _stamp_or_none(path)
@@ -2895,6 +2939,7 @@ def catch_up(
         # A file extracted under a higher limit is offered so it can be left out.
         if _change_stamp_ns(st) >= cutoff or (routed and rel in extracted and st.st_size > max_bytes):
             due.add(path)
+    due |= _restores_due(engine, repo_id, repo_root, ecosystems, cutoff)
     if marks.keys() - walked_rels:
         engine.update_skipped_files(repo_id, drop=marks.keys() - walked_rels)
     indexed = (

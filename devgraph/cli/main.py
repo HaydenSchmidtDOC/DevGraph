@@ -1348,6 +1348,66 @@ def _docs_source_findings(repos: list[Any], engine: Any) -> list[dict[str, Any]]
     return findings
 
 
+def _package_restore_findings(repos: list[Any], engine: Any) -> list[dict[str, Any]]:
+    """Doctor lines for each repository whose schema reads package restores
+    (a manifest relationship's `advisories` or `licences`,
+    indexer/manifests/): how many of its projects' restores were audited,
+    which were never restored or ran with auditing off, and the packages
+    folder licences fall back to. Project states are a graph question,
+    reported skipped without `engine`."""
+    from devgraph.config.project_schema import ProjectSchemaError, resolve_effective_schema
+    from devgraph.indexer import manifests
+    from devgraph.indexer.manifests import nuget
+
+    findings: list[dict[str, Any]] = []
+    for repo in sorted(repos, key=lambda r: r.repo_id):
+        try:
+            enabled = manifests.enabled_by(resolve_effective_schema(repo.path))
+        except ProjectSchemaError:
+            continue  # reported above as invalid
+        reading = {ecosystem: options for ecosystem, options in enabled.items() if options.reads_restore}
+        if not reading:
+            continue
+
+        def add(status: str, detail: str, repo_id: str = repo.repo_id) -> None:
+            findings.append({"repo_id": repo_id, "status": status, "detail": detail})
+
+        if any(options.licences for options in reading.values()):
+            folders = [str(folder) for folder in nuget.packages_folders(None) if folder.is_dir()]
+            if folders:
+                add("ok", f"package licences read from the restore's packages folder, else {folders[0]}")
+            else:
+                add("warning", "package licences: no NuGet packages folder on this machine "
+                    "(NUGET_PACKAGES or ~/.nuget/packages); a package not restored here has none")
+        if not any(options.advisories for options in reading.values()):
+            continue
+        if engine is None:
+            add("skipped", "package audit state not checked: Neo4j is not reachable")
+            continue
+        try:
+            rows = engine.run_cypher(
+                "MATCH (m:Module) USING INDEX SEEK m:Module(repo_id, name) "
+                "WHERE m.repo_id = $repo_id AND m.name IS NOT NULL AND m.audit IS NOT NULL "
+                "RETURN m.name AS name, m.audit AS audit ORDER BY name",
+                {"repo_id": repo.repo_id},
+            )
+        except Exception as exc:
+            add("warning", f"could not read the package audit state: {exc}")
+            continue
+        by_state: dict[str, list[str]] = {}
+        for row in rows:
+            by_state.setdefault(row["audit"], []).append(row["name"])
+        counts = ", ".join(f"{len(by_state.get(state, []))} {state.replace('_', ' ')}" for state in manifests.AUDIT_STATES)
+        add("ok", f"package audit: {counts} (projects)")
+        for state, why in (("not_restored", "never restored here, so not audited"),
+                           ("audit_off", "restored with NuGet Audit off, so not audited")):
+            names = by_state.get(state, [])
+            if names:
+                shown = ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
+                add("warning", f"{len(names)} project(s) {why}: {shown}")
+    return findings
+
+
 def _wait_for_neo4j(settings, timeout_s: float) -> None:
     """Wait up to `timeout_s` for Neo4j to answer, saying so every 10 s."""
     from devgraph.graph.engine import wait_for_bolt
@@ -1580,6 +1640,7 @@ def doctor(
     docs_engine = GraphEngine(settings.neo4j_uri, settings.neo4j_user, settings.neo4j_password) if neo4j_reachable else None
     try:
         docs_findings = _docs_source_findings(present_repos, docs_engine)
+        docs_findings += _package_restore_findings(present_repos, docs_engine)
     finally:
         if docs_engine is not None:
             docs_engine.close()

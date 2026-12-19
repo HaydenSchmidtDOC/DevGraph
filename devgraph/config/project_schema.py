@@ -685,11 +685,16 @@ class AstSpec(BaseModel):
 
 
 class ManifestSpec(BaseModel):
-    """Which ecosystem's manifests a manifest relationship reads (see devgraph/indexer/manifests/)."""
+    """Which ecosystem's manifests a manifest relationship reads (see devgraph/indexer/manifests/),
+    and what it reads from each project's package restore: the security
+    advisories the restore reported (`advisories`) and each restored
+    package's licence (`licences`)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     ecosystem: Literal[MANIFEST_ECOSYSTEMS]
+    advisories: bool = Field(False, strict=True)
+    licences: bool = Field(False, strict=True)
 
 
 class RelationshipDecl(BaseModel):
@@ -1274,7 +1279,8 @@ _STARTER_TEMPLATE = """\
 # nodes). Package dependencies are one relationship, `{{type: DEPENDS_ON,
 # provider: manifest, from: Module, to: Package, manifest: {{ecosystem: nuget}}}}`:
 # each NuGet project file's Module then DEPENDS_ON a Package per package it
-# references. A custom-provider entry names a repository script; it runs only
+# references. Add `advisories: true` and `licences: true` to the manifest block
+# to read the advisories and licences a package restore left on disk. A custom-provider entry names a repository script; it runs only
 # after `devgraph config scripts trust`, only in the script sandbox container.
 # Nothing else in this file is ever run as code.
 #

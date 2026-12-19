@@ -381,10 +381,11 @@ def _resolve_recency_cutoff(engine: GraphEngine, repo_id: str, modified_within_c
 
 
 # Labels search_component always covers: code, routes, datastores (Cache
-# included), compose containers and packages. A repository's schema-declared
+# included), compose containers, packages and their advisories. A repository's schema-declared
 # labels are appended per call (see declared_node_labels).
 _SEARCH_LABELS: tuple[str, ...] = (
     "Service", "Module", "Class", "Function", "Endpoint", *schema.DATASTORE_LABELS, "Container", "Package",
+    "Advisory",
 )
 
 
@@ -910,6 +911,7 @@ def _named_nodes(labels: tuple[str, ...], param: str, cross_repo: bool, var: str
 #: A package URL without a version (`pkg:nuget/acme.logging`): `impact_analysis`
 #: reads it as every version of that package (indexer/manifests/ `package_name`).
 _UNVERSIONED_PACKAGE = re.compile(r"pkg:[a-z0-9.+-]+/[^@\s]+")
+_GHSA_ID = re.compile(r"ghsa(?:-[a-z0-9]{4}){3}", re.IGNORECASE)
 
 
 def _package_versions(engine: GraphEngine, repo_id: str, name: str, cross_repo: bool) -> list[str]:
@@ -925,6 +927,23 @@ def _package_versions(engine: GraphEngine, repo_id: str, name: str, cross_repo: 
         f"MATCH (n:Package) WHERE {scope} AND (n.name = $purl OR n.name STARTS WITH $prefix) "
         "RETURN DISTINCT n.name AS name ORDER BY name",
         {"purl": purl, "prefix": purl + "@", **({} if cross_repo else {"repo_id": repo_id})},
+    )
+    return [row["name"] for row in rows]
+
+
+def _advisory_packages(engine: GraphEngine, repo_id: str, name: str, cross_repo: bool) -> list[str]:
+    """The names of the Package nodes AFFECTED_BY the Advisory named `name`
+    (a GHSA id in any case, as it is written either way), sorted; [] when
+    there is no such Advisory. Sought by name, on the Advisory's index."""
+    name = name.strip()
+    if _GHSA_ID.fullmatch(name):
+        name = "GHSA" + name[4:].lower()  # as indexer/manifests/nuget.py names it
+    scope = _cross_scope("a") if cross_repo else "a.repo_id = $repo_id"
+    rows = _query(
+        engine,
+        f"MATCH (a:Advisory) WHERE {scope} AND a.name = $name "
+        "MATCH (p:Package)-[:AFFECTED_BY]->(a) RETURN DISTINCT p.name AS name ORDER BY name",
+        {"name": name, **({} if cross_repo else {"repo_id": repo_id})},
     )
     return [row["name"] for row in rows]
 
@@ -2257,8 +2276,13 @@ def impact_analysis(
         and not _exists(engine, repo_id, component_name, labels, cross_repo)
         else []
     )
-    if versions:
-        names, labels, ambiguous, files = versions, ("Package",), None, 1
+    # An advisory's impact is its packages': every package version AFFECTED_BY it.
+    advised = (
+        _advisory_packages(engine, repo_id, component_name, cross_repo)
+        if not versions and owner is None and file is None else []
+    )
+    if versions or advised:
+        names, labels, ambiguous, files = versions or advised, ("Package",), None, 1
     else:
         component_name, owner = _owned_target(engine, repo_id, component_name, owner, cross_repo, labels)
         ambiguous, labels, files = _resolve_targets(
@@ -2304,11 +2328,13 @@ def impact_analysis(
                 f"{_echo(component_name)} is defined in {files} files; their dependents are listed together "
                 "and risk_level is theirs together. Pass file to analyse one."
             ]
-        if versions:
-            shown = ", ".join(_echo(name) for name in versions[:IMPACT_MAX_VERSIONS_SHOWN])
-            more = " and more" if len(versions) > IMPACT_MAX_VERSIONS_SHOWN else ""
+        if versions or advised:
+            family = versions or advised
+            shown = ", ".join(_echo(name) for name in family[:IMPACT_MAX_VERSIONS_SHOWN])
+            more = " and more" if len(family) > IMPACT_MAX_VERSIONS_SHOWN else ""
+            what = "names" if versions else "is an advisory affecting"
             answer["notices"] = [
-                f"{_echo(component_name)} names {len(versions)} package version(s), analysed together: "
+                f"{_echo(component_name)} {what} {len(family)} package version(s), analysed together: "
                 f"{shown}{more}. Pass one by its full name to analyse it alone."
             ]
         return answer

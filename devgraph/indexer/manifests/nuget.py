@@ -27,22 +27,55 @@ files), and a version still holding an unknown property, or none at all, is
 no version (the Package is `pkg:nuget/<id>`, `declared` keeps the text).
 Plain versions are normalised as NuGet compares them (`1.0` is `1.0.0`,
 `01.2.3.0` is `1.2.3`); a range or a floating version is kept as written.
+
+A project's restore output is `obj/project.assets.json` beside it (the SDK's
+default intermediate folder; one moved with `BaseIntermediateOutputPath` is
+not found). NuGet Audit writes each advisory it finds there under `logs`:
+`code` `NU1901` to `NU1904` gives the severity, `libraryId` the package, and
+the advisory URL ends the `message`; the version is the one the same file
+resolved for that package. Nothing else of the message is read, as its
+wording follows the SDK's language. The file's `restoreAuditProperties` say
+whether the restore audited at all. A package's licence is read from its
+`.nuspec` in the packages folder the restore used (the file's
+`packageFolders`, else `NUGET_PACKAGES`, else `~/.nuget/packages`):
+`<license type="expression">` (an SPDX expression), `<license type="file">`,
+or the deprecated `<licenseUrl>`. `packages.config` projects leave no such
+file and are `unsupported`.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import posixpath
 import re
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
-from devgraph.indexer.manifests import Dependency, Ecosystem, RepoFiles
+from devgraph.indexer.manifests import (
+    RESTORE_MAX_BYTES,
+    Advisory,
+    Dependency,
+    Ecosystem,
+    Finding,
+    Licence,
+    RepoFiles,
+    Restore,
+)
 
 PROJECT_SUFFIXES = (".csproj", ".fsproj", ".vbproj")
 PACKAGES_CONFIG = "packages.config"
 CENTRAL_FILE = "Directory.Packages.props"
 BUILD_PROPS = "Directory.Build.props"
 LOCKFILE = "packages.lock.json"
+RESTORE_FOLDER = "obj"
+RESTORE_OUTPUT = "project.assets.json"
+
+#: NuGet Audit's warning codes, by severity.
+_AUDIT_CODES = {"NU1901": "low", "NU1902": "moderate", "NU1903": "high", "NU1904": "critical"}
+_TRAILING_URL = re.compile(r"(https?://\S+?)[.,;)]*$")
+_GHSA = re.compile(r"GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}", re.IGNORECASE)
+_NUSPEC_MAX_BYTES = 1024 * 1024
 
 _PROPERTY = re.compile(r"\$\(([A-Za-z_][A-Za-z0-9_.-]*)\)")
 _PLAIN_VERSION = re.compile(r"(\d+(?:\.\d+){0,3})(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?")
@@ -247,15 +280,131 @@ def read(files: RepoFiles, rel_path: str) -> list[Dependency] | None:
     return _project(files, rel_path)
 
 
+def is_restore_output(rel: str) -> bool:
+    """Whether `rel` is a project's restore output, `obj/project.assets.json`."""
+    parts = rel.split("/")
+    return len(parts) >= 2 and parts[-1].lower() == RESTORE_OUTPUT and parts[-2].lower() == RESTORE_FOLDER
+
+
 def informed(rel: str, manifests: list[str]) -> set[str]:
     """The manifests an input at `rel` informs: a lockfile its folder's
-    project files; a Directory.*.props every project file at or below its folder."""
+    project files; a restore output the project files of the folder holding
+    its `obj`; a Directory.*.props every project file at or below its folder."""
     folder = posixpath.dirname(rel)
     projects = [path for path in manifests if path.lower().endswith(PROJECT_SUFFIXES)]
+    if is_restore_output(rel):
+        owner = posixpath.dirname(folder)
+        return {path for path in projects if posixpath.dirname(path) == owner}
     if posixpath.basename(rel).lower().endswith(".lock.json"):
         return {path for path in projects if posixpath.dirname(path) == folder}
     prefix = folder + "/" if folder else ""
     return {path for path in projects if path.startswith(prefix)}
 
 
-ECOSYSTEM = Ecosystem(name="nuget", is_manifest=is_manifest, is_input=is_input, read=read, informed=informed)
+def _advisory(log: dict) -> Advisory | None:
+    severity = _AUDIT_CODES.get(str(log.get("code", "")).upper())
+    match = _TRAILING_URL.search(str(log.get("message", "")).strip())
+    if severity is None or match is None:
+        return None
+    url = match.group(1)
+    ghsa = _GHSA.search(url.rsplit("/", 1)[-1])
+    return Advisory("GHSA" + ghsa.group(0)[4:].lower() if ghsa else url, severity, url)
+
+
+def restore_output(rel_path: str) -> str | None:
+    """The restore output of the project at `rel_path`; None for a `packages.config`."""
+    if not rel_path.lower().endswith(PROJECT_SUFFIXES):
+        return None
+    return posixpath.join(posixpath.dirname(rel_path), RESTORE_FOLDER, RESTORE_OUTPUT)
+
+
+def restore(files: RepoFiles, rel_path: str) -> Restore | None:
+    """What the restore of the project at `rel_path` left in its `obj/`
+    (see the module docstring); None for a `packages.config`."""
+    output = restore_output(rel_path)
+    if output is None:
+        return None
+    data = files.read(output, RESTORE_MAX_BYTES)
+    try:
+        assets = json.loads(data) if data is not None else None
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        assets = None
+    if not isinstance(assets, dict):
+        return Restore("not_restored")
+    resolved: dict[str, set[str]] = {}
+    spelled: dict[str, str] = {}
+    for target in (assets.get("targets") or {}).values():
+        for key, entry in (target or {}).items():
+            package, _, version = key.partition("/")
+            if version and isinstance(entry, dict) and entry.get("type") == "package":
+                resolved.setdefault(package.lower(), set()).add(normalize_version(version))
+                spelled.setdefault(package.lower(), package)
+    folders = [folder for folder in (assets.get("packageFolders") or {}) if isinstance(folder, str)]
+    settings = ((assets.get("project") or {}).get("restore") or {}).get("restoreAuditProperties")
+    # An SDK older than NuGet Audit writes no audit settings: it audited nothing.
+    audited = isinstance(settings, dict) and str(settings.get("enableAudit", "")).lower() != "false"
+    findings = []
+    for log in assets.get("logs") or [] if audited else []:
+        advisory = _advisory(log) if isinstance(log, dict) else None
+        package = str(log.get("libraryId") or "") if advisory is not None else ""
+        for version in sorted(resolved.get(package.lower(), ())):
+            findings.append(Finding(spelled[package.lower()], version, advisory))
+    return Restore(
+        "audited" if audited else "audit_off",
+        mode=str(settings.get("auditMode")) if audited and settings.get("auditMode") else None,
+        findings=tuple(findings),
+        resolved={package: tuple(sorted(versions)) for package, versions in resolved.items()},
+        packages_folder=folders[0] if folders else None,
+    )
+
+
+def packages_folders(found: Restore | None) -> list[Path]:
+    folders = [found.packages_folder] if found is not None and found.packages_folder else []
+    if os.environ.get("NUGET_PACKAGES"):
+        folders.append(os.environ["NUGET_PACKAGES"])
+    folders.append(os.path.join(os.path.expanduser("~"), ".nuget", "packages"))
+    return [Path(folder) for folder in folders]
+
+
+def nuspec_licence(data: bytes | None) -> Licence | None:
+    """(license_kind, license) a `.nuspec` declares, None when it can't be parsed."""
+    root = _parse(data)
+    if root is None:
+        return None
+    url = None
+    for element in root.iter():
+        tag = _tag(element).lower()
+        text = (element.text or "").strip()
+        if tag == "license" and text:
+            kind = (element.attrib.get("type") or "").strip().lower()
+            if kind in ("expression", "file"):
+                return kind, text
+        elif tag == "licenseurl" and text:
+            url = text
+    return ("url", url) if url else ("none", None)
+
+
+def licence(found: Restore | None, package: str, version: str) -> Licence | None:
+    """The licence of `package` at `version` (or, for a range, at the version
+    the restore resolved), from its `.nuspec` in the first packages folder
+    holding it."""
+    lower = package.lower()
+    versions = [version.lower()] if version else []
+    if found is not None:
+        versions += [v for v in found.resolved.get(lower, ()) if v not in versions]
+    for folder in packages_folders(found):
+        for each in versions:
+            path = folder / lower / each / f"{lower}.nuspec"
+            try:
+                if path.is_file() and path.stat().st_size <= _NUSPEC_MAX_BYTES:
+                    return nuspec_licence(path.read_bytes())
+            except OSError:
+                continue
+    return None
+
+
+ECOSYSTEM = Ecosystem(
+    name="nuget", is_manifest=is_manifest, is_input=is_input, read=read, informed=informed,
+    is_restore_output=is_restore_output, restore_output=restore_output, restore_output_name=RESTORE_OUTPUT,
+    restore=restore, licence=licence,
+)

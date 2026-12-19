@@ -9,6 +9,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from devgraph.indexer import manifests
+
 
 def enable_hint_id(repo: Any) -> str:
     """The repo id to show in `devgraph config enable <id>` hints.
@@ -34,7 +36,7 @@ def project_schema_findings(
 
     Each repository reports `absent` (no file — the built-in schema, exactly
     as before), `valid` (with the package ecosystems a `provider: manifest`
-    relationship turns on, or `off`), or `invalid` (the loader's own message). A final
+    relationship turns on and their options, or `off`), or `invalid` (the loader's own message). A final
     `conflict` finding is emitted per label that two or more repositories
     declare incompatibly. Labels are grouped case-insensitively because the
     generated constraint names are lower-cased: `Widget` and `widget` would
@@ -118,13 +120,12 @@ def project_schema_findings(
             continue
 
         labels = ", ".join(node_type.label for node_type in effective.node_types)
-        ecosystems = sorted(r.manifest.ecosystem for r in effective.relationships if r.manifest is not None)
         findings.append(
             {
                 "repo_id": repo.repo_id,
                 "status": "valid",
                 "detail": f"extends: {effective.extends}; node types: {labels or 'none'}; "
-                f"package dependencies: {', '.join(ecosystems) or 'off'}",
+                f"package dependencies: {manifests.describe(manifests.enabled_by(effective))}",
                 "failed": False,
             }
         )

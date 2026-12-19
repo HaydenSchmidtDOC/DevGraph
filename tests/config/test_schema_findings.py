@@ -173,3 +173,9 @@ def test_valid_finding_reports_package_dependencies(tmp_path):
     by_repo = {f["repo_id"]: f for f in project_schema_findings([on, off])}
     assert by_repo["on"]["status"] == "valid" and by_repo["on"]["detail"].endswith("package dependencies: nuget")
     assert by_repo["off"]["detail"].endswith("package dependencies: off")
+
+
+def test_valid_finding_reports_the_manifest_options(tmp_path):
+    repo = _repo(tmp_path, "on", MANIFEST.replace("{ecosystem: nuget}", "{ecosystem: nuget, advisories: true}"))
+    (finding,) = [f for f in project_schema_findings([repo]) if f["repo_id"] == "on"]
+    assert finding["detail"].endswith("package dependencies: nuget (advisories)")

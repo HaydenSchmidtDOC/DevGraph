@@ -32,8 +32,10 @@ NODE_LABELS: tuple[str, ...] = (
     "Commit",
     "PullRequest",
     "Issue",
-    # Package dependencies, read from package manifests (indexer/manifests/).
+    # Package dependencies, read from package manifests (indexer/manifests/),
+    # and the security advisories a package restore reported against them.
     "Package",
+    "Advisory",
 )
 
 #: The label of a version-control change node (the git-history sync's commits).
@@ -43,6 +45,10 @@ COMMIT_LABEL = "Commit"
 #: to): each package manifest's Module DEPENDS_ON each Package it declares
 #: (indexer/manifests/), the same for every ecosystem.
 MANIFEST_RELATIONSHIP: tuple[str, str, str] = ("DEPENDS_ON", "Module", "Package")
+
+#: A Package a package restore reported a security advisory against
+#: AFFECTED_BY that Advisory (indexer/manifests/, the `advisories` option).
+ADVISORY_RELATIONSHIP: tuple[str, str, str] = ("AFFECTED_BY", "Package", "Advisory")
 
 #: The schema format version: `version:` of a devgraph.schema.yaml, and every
 #: node's fixed `schema_version` metadata.
@@ -66,7 +72,7 @@ _EXTRACTOR_BY_LABEL = {
     "Commit": "git_history",
     **dict.fromkeys(("PullRequest", "Issue"), "pr_issues"),
     "Repository": "registry",
-    "Package": "manifest",
+    **dict.fromkeys(("Package", "Advisory"), "manifest"),
 }
 
 
@@ -108,6 +114,8 @@ RELATIONSHIP_TYPES: tuple[str, ...] = (
     "MODIFIES",
     "RESOLVES",
     "REFERENCES",
+    # Package advisories (ADVISORY_RELATIONSHIP)
+    "AFFECTED_BY",
 )
 
 # Node property names DevGraph itself owns. `repo_id`/`name`/`file` are the
@@ -192,11 +200,13 @@ SOURCE_FILE_LABELS: tuple[str, ...] = (
 # graph/engine.py `_claim_nodes_tx`): Container, Endpoint, a route's
 # file-less handler-stub Function, a C++ out-of-class method's file-less
 # Class stub, every datastore type (Cache included, though it is not in
-# NODE_LABELS), the file-less Service an older index wrote, and a Package
-# (one per package and version, claimed by each manifest declaring it). Every
+# NODE_LABELS), the file-less Service an older index wrote, a Package
+# (one per package and version, claimed by each manifest declaring it) and an
+# Advisory (claimed by each manifest whose restore reported it). Every
 # claimed node has a `source` (its first claim's).
 CLAIMED_LABELS: tuple[str, ...] = (
     "Container", "Endpoint", "Class", "Function", "Service", "Database", "VectorStore", "Queue", "Cache", "Package",
+    "Advisory",
 )
 # Every built-in label with a `(repo_id, name)` index: the uniqueness
 # constraints' and the file-scoped lookups', and Cache's own (it has no

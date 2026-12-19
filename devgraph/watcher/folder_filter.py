@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from devgraph.indexer.gitignore import is_gitignored
+from devgraph.indexer.manifests import is_restore_folder
 from devgraph.indexer.walk import is_ignored_path
 
 #: The folders of a repository's git state the root watch keeps, with
@@ -21,7 +22,10 @@ _GIT_STATE = ((".git",), (".git", "refs"), (".git", "refs", "heads"))
 
 def ignored_folder_filter(root: Path, *, watch_git: bool = False) -> Callable[[bytes], bool]:
     """Whether a folder under `root` is one the indexer never enters, and,
-    with `watch_git`, not part of the git state (`_GIT_STATE`)."""
+    with `watch_git`, not part of the git state (`_GIT_STATE`). A package
+    restore's output folder (`obj/` beside a NuGet project) is kept, without
+    the build output below it, so a restore's new advisories are seen
+    (devgraph/indexer/manifests/)."""
 
     def ignored(path: bytes) -> bool:
         try:
@@ -32,6 +36,8 @@ def ignored_folder_filter(root: Path, *, watch_git: bool = False) -> Callable[[b
             return False
         if watch_git and rel.parts[0] == ".git":
             return not (rel.parts in _GIT_STATE or rel.parts[:3] == _GIT_STATE[2])
+        if is_restore_folder(rel.as_posix()) and not ignored(os.fsencode(root / rel.parent)):
+            return False
         return is_ignored_path(rel, root) or is_gitignored(root, rel.as_posix(), is_dir=True)
 
     return ignored
