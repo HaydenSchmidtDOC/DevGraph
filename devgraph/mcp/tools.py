@@ -139,6 +139,9 @@ BUILTIN_MAX_ROWS = 100_000
 #: one expansion covers them all (with a notice to pass `file`).
 IMPACT_MAX_SPLIT = 5
 
+#: Most package versions an `impact_analysis` notice names.
+IMPACT_MAX_VERSIONS_SHOWN = 20
+
 #: How many CALLS/USES/DEPENDS_ON hops `impact_analysis` and
 #: `impact_analysis_for_diff` follow for transitive dependents. An unbounded
 #: variable-length path hangs on a real repository's call graph, and a
@@ -378,10 +381,10 @@ def _resolve_recency_cutoff(engine: GraphEngine, repo_id: str, modified_within_c
 
 
 # Labels search_component always covers: code, routes, datastores (Cache
-# included) and compose containers. A repository's schema-declared labels
-# are appended per call (see declared_node_labels).
+# included), compose containers and packages. A repository's schema-declared
+# labels are appended per call (see declared_node_labels).
 _SEARCH_LABELS: tuple[str, ...] = (
-    "Service", "Module", "Class", "Function", "Endpoint", *schema.DATASTORE_LABELS, "Container",
+    "Service", "Module", "Class", "Function", "Endpoint", *schema.DATASTORE_LABELS, "Container", "Package",
 )
 
 
@@ -395,7 +398,7 @@ def search_component(
     extra_labels: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Search for components (services, modules, classes, functions, endpoints,
-    datastores of every type, Cache included, and containers) by name or description.
+    datastores of every type, Cache included, containers and packages) by name or description.
 
     Args:
         engine: GraphEngine instance
@@ -890,16 +893,40 @@ def _not_found(
     )
 
 
-def _named_nodes(labels: tuple[str, ...], param: str, cross_repo: bool, var: str = "n") -> str:
+def _named_nodes(labels: tuple[str, ...], param: str, cross_repo: bool, var: str = "n", many: bool = False) -> str:
     """`CALL () { ... }` returning `var`: every node of `labels` whose name is
-    `$param`, in the repository (or in any of `cross_repo_ids`), one branch per
-    label so each can seek its `(repo_id, name)` index, never scanning every
-    node in the database. Labels are validated identifiers."""
+    `$param` (one of the list `$param`, when `many`), in the repository (or in
+    any of `cross_repo_ids`), one branch per label so each can seek its
+    `(repo_id, name)` index, never scanning every node in the database.
+    Labels are validated identifiers."""
     scope = _cross_scope(var) if cross_repo else f"{var}.repo_id = $repo_id"
+    test = "IN" if many else "="
     body = "\n  UNION\n".join(
-        f"  MATCH ({var}:`{label}`) WHERE {var}.name = ${param} AND {scope} RETURN {var}" for label in labels
+        f"  MATCH ({var}:`{label}`) WHERE {var}.name {test} ${param} AND {scope} RETURN {var}" for label in labels
     )
     return f"CALL () {{\n{body}\n}}\n"
+
+
+#: A package URL without a version (`pkg:nuget/acme.logging`): `impact_analysis`
+#: reads it as every version of that package (indexer/manifests/ `package_name`).
+_UNVERSIONED_PACKAGE = re.compile(r"pkg:[a-z0-9.+-]+/[^@\s]+")
+
+
+def _package_versions(engine: GraphEngine, repo_id: str, name: str, cross_repo: bool) -> list[str]:
+    """The names of the Package nodes `name`, an unversioned package URL, stands
+    for: the package at every version (and the versionless node, if any), sorted;
+    [] when `name` is no such URL or no Package matches."""
+    purl = name.strip().lower()
+    if not _UNVERSIONED_PACKAGE.fullmatch(purl):
+        return []
+    scope = _cross_scope("n") if cross_repo else "n.repo_id = $repo_id"
+    rows = _query(
+        engine,
+        f"MATCH (n:Package) WHERE {scope} AND (n.name = $purl OR n.name STARTS WITH $prefix) "
+        "RETURN DISTINCT n.name AS name ORDER BY name",
+        {"purl": purl, "prefix": purl + "@", **({} if cross_repo else {"repo_id": repo_id})},
+    )
+    return [row["name"] for row in rows]
 
 
 def component_labels(extra_labels: tuple[str, ...] = ()) -> tuple[str, ...]:
@@ -2206,7 +2233,11 @@ def impact_analysis(
         reaches its handler that way, so it is never a dependent; risk_level
         leaves them out), each as list_endpoints lists it, ordered by name;
         when each file's targets are traced apart, each also has the
-        `target_files` of the targets it reaches.
+        `target_files` of the targets it reaches. A package URL without a
+        version (`pkg:nuget/acme.logging`), when no node is named so, names
+        that package's Package nodes at every version (a manifest DEPENDS_ON
+        one per version, indexer/manifests/), analysed together as one
+        target, with a notice listing them.
 
     Raises:
         ToolError: no node has that name, or none in `file`.
@@ -2220,15 +2251,25 @@ def impact_analysis(
         return {**_envelope(shown, max_results), "test_count": test_count}
 
     labels = component_labels(extra_labels)
-    component_name, owner = _owned_target(engine, repo_id, component_name, owner, cross_repo, labels)
-    ambiguous, labels, files = _resolve_targets(
-        engine, repo_id, component_name, cross_repo, file, labels, owner=owner
+    versions = (
+        _package_versions(engine, repo_id, component_name, cross_repo)
+        if owner is None and file is None and _UNVERSIONED_PACKAGE.fullmatch(component_name.strip().lower())
+        and not _exists(engine, repo_id, component_name, labels, cross_repo)
+        else []
     )
+    if versions:
+        names, labels, ambiguous, files = versions, ("Package",), None, 1
+    else:
+        component_name, owner = _owned_target(engine, repo_id, component_name, owner, cross_repo, labels)
+        ambiguous, labels, files = _resolve_targets(
+            engine, repo_id, component_name, cross_repo, file, labels, owner=owner
+        )
+        names = [component_name]
     # Each file's targets are traced apart only for a few files: the expansion
     # runs once per file, and a name like `get` is defined in hundreds.
     split = ambiguous is not None and files <= IMPACT_MAX_SPLIT
     cypher = f"""
-    {_named_nodes(labels, "component_name", cross_repo)}
+    {_named_nodes(labels, "component_names", cross_repo, many=True)}
     WITH n WHERE ($file IS NULL OR n.file = $file) AND {_OWNER_MATCH}
     WITH CASE WHEN $split THEN n.file END AS target_file, collect(n) AS l0
     CALL (l0) {{
@@ -2242,7 +2283,7 @@ def impact_analysis(
     RETURN rows, endpoint_count, endpoints
     """
     params = {
-        "component_name": component_name, "file": file, "owner": owner, "split": split, "max_results": max_results,
+        "component_names": names, "file": file, "owner": owner, "split": split, "max_results": max_results,
     }
     if not cross_repo:
         params["repo_id"] = repo_id
@@ -2262,6 +2303,13 @@ def impact_analysis(
             answer["notices"] = [
                 f"{_echo(component_name)} is defined in {files} files; their dependents are listed together "
                 "and risk_level is theirs together. Pass file to analyse one."
+            ]
+        if versions:
+            shown = ", ".join(_echo(name) for name in versions[:IMPACT_MAX_VERSIONS_SHOWN])
+            more = " and more" if len(versions) > IMPACT_MAX_VERSIONS_SHOWN else ""
+            answer["notices"] = [
+                f"{_echo(component_name)} names {len(versions)} package version(s), analysed together: "
+                f"{shown}{more}. Pass one by its full name to analyse it alone."
             ]
         return answer
     # A dependent is listed once, at its nearest hop to any target (as the union of

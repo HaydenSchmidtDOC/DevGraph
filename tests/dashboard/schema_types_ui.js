@@ -60,12 +60,12 @@ const SNAPSHOT_NODES = [
   ["Function", "function"], ["Endpoint", "endpoint"], ["Database", "database"],
   ["VectorStore", "vectorstore"], ["Queue", "queue"], ["Cache", "cache"], ["Requirement", "phase2"],
   ["DesignDecision", "phase2"], ["ArchitectureNote", "phase2"], ["Document", "phase2"],
-  ["Commit", "phase3"], ["PullRequest", "phase3"], ["Issue", "phase3"],
+  ["Commit", "phase3"], ["PullRequest", "phase3"], ["Issue", "phase3"], ["Package", "package"],
 ];
 const SNAPSHOT_COLORS = {
   repo: "#b7b3ff", service: "#7c8dff", module: "#22c3e6", class: "#22c55e", function: "#a3e635",
   endpoint: "#fbbf24", database: "#f0813c", vectorstore: "#dc2626", queue: "#e0559e", cache: "#c084fc",
-  phase2: "#9299a6", phase3: "#6b7280",
+  phase2: "#9299a6", phase3: "#6b7280", package: "#14b8a6",
 };
 const SNAPSHOT_RELS = ["CONTAINS", "CALLS", "IMPORTS", "USES", "RUNS", "WRITES_TO", "READS_FROM",
   "IMPLEMENTS", "DEPENDS_ON", "EXTENDS", "SATISFIES", "DOCUMENTED_BY", "DECIDED_BY", "SUPERSEDES",
@@ -74,7 +74,7 @@ const SNAPSHOT_RELS = ["CONTAINS", "CALLS", "IMPORTS", "USES", "RUNS", "WRITES_T
 // What the backend actually serves for built-ins: graph/schema.py's BUILTIN_LABELS order.
 const BACKEND_LABELS = ["Repository", "Container", "Service", "Module", "Class", "Function", "Endpoint",
   "Database", "VectorStore", "Queue", "Cache", "Requirement", "DesignDecision", "ArchitectureNote", "Document",
-  "Commit", "PullRequest", "Issue"];
+  "Commit", "PullRequest", "Issue", "Package"];
 // graph/schema.py's INTERNAL_NODE_PROPERTIES and INTERNAL_EDGE_PROPERTIES, as the schema route serves them.
 const HIDDEN = ["claims", "extractor", "name_ref_sources", "name_ref_targets", "name_refs", "origins"];
 const builtins = () => BACKEND_LABELS.map((label, i) => ({ label, origin: "builtin", color: null, count: i }));

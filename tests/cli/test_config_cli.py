@@ -278,6 +278,18 @@ def test_validate_one_repo(runner, settings, tmp_path):
     assert invalid.exit_code == 1 and "invalid" in invalid.output
 
 
+def test_validate_reports_package_dependencies(runner, settings, tmp_path):
+    off = runner.invoke(app, ["config", "validate", "--repo", str(write(tmp_path, WIDGET))])
+    assert off.exit_code == 0 and "package dependencies: off" in off.output
+    write(tmp_path, """\
+        version: 1
+        relationships:
+          - {type: DEPENDS_ON, provider: manifest, from: Module, to: Package, manifest: {ecosystem: nuget}}
+    """)
+    on = runner.invoke(app, ["config", "validate", "--repo", str(tmp_path)])
+    assert on.exit_code == 0 and "package dependencies: nuget" in "".join(on.output.split("\n"))
+
+
 def test_validate_all_checks_every_registered_repo_and_conflicts(runner, settings, tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
     a.mkdir()

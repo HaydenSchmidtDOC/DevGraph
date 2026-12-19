@@ -1919,3 +1919,86 @@ def test_starter_header_says_a_docs_type_may_be_keyed_on_a_front_matter_field():
     header = text[:text.index("version:")]
     assert "key: [adr_id]" in header and "supersedes: ADR-012" in header
     assert "key: [path]" in text[text.index("version:"):]  # the example stays the Runbook
+
+
+# --- The manifest provider: package dependencies (#69) -------------------
+
+MANIFEST_REL = "{type: DEPENDS_ON, provider: manifest, from: Module, to: Package, manifest: {ecosystem: nuget}}"
+
+
+def test_manifest_relationship_loads_and_keeps_builtin_types(tmp_path):
+    write_schema(tmp_path, f"version: 1\nrelationships:\n  - {MANIFEST_REL}\n")
+    effective = resolve_effective_schema(tmp_path)
+    (relationship,) = effective.relationships
+    assert (relationship.provider, relationship.manifest.ecosystem) == ("manifest", "nuget")
+    assert effective.relationship_types == RELATIONSHIP_TYPES  # DEPENDS_ON is already built-in
+    assert "Package" in effective.node_labels and "Package" in NODE_LABELS
+
+
+@pytest.mark.parametrize(
+    "relationship",
+    [
+        "{type: USES, provider: manifest, from: Module, to: Package, manifest: {ecosystem: nuget}}",
+        "{type: DEPENDS_ON, provider: manifest, from: Service, to: Package, manifest: {ecosystem: nuget}}",
+        "{type: DEPENDS_ON, provider: manifest, from: Module, to: Module, manifest: {ecosystem: nuget}}",
+        "{type: DEPENDS_ON, provider: manifest, from: [Module, Service], to: Package, manifest: {ecosystem: nuget}}",
+    ],
+)
+def test_manifest_relationship_has_one_shape(tmp_path, relationship):
+    write_schema(tmp_path, f"version: 1\nrelationships:\n  - {relationship}\n")
+    with pytest.raises(ProjectSchemaError, match="a manifest relationship is exactly type: DEPENDS_ON"):
+        load_project_schema(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("relationship", "message"),
+    [
+        ("{type: DEPENDS_ON, provider: manifest, from: Module, to: Package}", "needs a 'manifest' block"),
+        ("{type: DEPENDS_ON, provider: manifest, from: Module, to: Package, manifest: {ecosystem: npm}}", "ecosystem"),
+        ("{type: DEPENDS_ON, from: Module, to: Package, manifest: {ecosystem: nuget}}", "only manifest relationships"),
+        (
+            "{type: DEPENDS_ON, provider: manifest, from: Module, to: Package, manifest: {ecosystem: nuget, x: 1}}",
+            "manifest.x",
+        ),
+    ],
+)
+def test_manifest_block_is_checked(tmp_path, relationship, message):
+    write_schema(tmp_path, f"version: 1\nrelationships:\n  - {relationship}\n")
+    with pytest.raises(ProjectSchemaError, match=re.escape(message)):
+        load_project_schema(tmp_path)
+
+
+def test_one_manifest_relationship_at_most(tmp_path):
+    write_schema(tmp_path, f"version: 1\nrelationships:\n  - {MANIFEST_REL}\n  - {MANIFEST_REL}\n")
+    with pytest.raises(ProjectSchemaError, match="at most one manifest relationship"):
+        load_project_schema(tmp_path)
+
+
+def test_manifest_relationship_needs_the_builtins(tmp_path):
+    write_schema(tmp_path, f"""\
+        version: 1
+        extends: none
+        node_types:
+          - {{label: Widget, key: [slug], metadata: [{{name: slug}}]}}
+        relationships:
+          - {MANIFEST_REL}
+    """)
+    with pytest.raises(ProjectSchemaError, match="extends: none drops"):
+        load_project_schema(tmp_path)
+
+
+def test_a_declared_package_label_must_be_renamed(tmp_path):
+    # Package is built-in now: a repository that declared its own must rename it.
+    write_schema(tmp_path, """\
+        version: 1
+        node_types:
+          - {label: Package, key: [purl], metadata: [{name: purl}]}
+    """)
+    with pytest.raises(ProjectSchemaError, match="'Package' extends a built-in label"):
+        load_project_schema(tmp_path)
+
+
+def test_starter_header_names_the_manifest_relationship():
+    text = project_schema.starter_schema_text()
+    header = text[:text.index("version:")]
+    assert "provider: manifest" in header and "{ecosystem: nuget}" in header

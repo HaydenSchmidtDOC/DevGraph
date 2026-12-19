@@ -83,6 +83,7 @@ from devgraph.indexer.kotlin.extractor import extract_kotlin_file
 from devgraph.indexer.mentions.extractor import index_file as index_mentions_file
 from devgraph.indexer.mentions.extractor import mentions_any, upsert_document_node
 from devgraph.indexer.cpp.extractor import extract_cpp_file
+from devgraph.indexer import manifests
 from devgraph.indexer.providers import ast as ast_provider
 from devgraph.indexer.providers import custom, docs, docs_cache, filesystem
 from devgraph.indexer.providers import git as git_provider
@@ -146,6 +147,49 @@ def _effective_or_none(repo_root: Path) -> EffectiveSchema | None:
         return resolve_effective_schema(repo_root)
     except ProjectSchemaError:
         return None
+
+
+def _manifest_ecosystems(effective: EffectiveSchema | None) -> frozenset[str]:
+    """The package ecosystems the schema turns on (a `provider: manifest`
+    relationship, indexer/manifests/); none under an invalid schema or
+    `extends: none`."""
+    if effective is None or effective.extends == "none":
+        return frozenset()
+    return frozenset(r.manifest.ecosystem for r in effective.relationships if r.manifest is not None)
+
+
+def _manifest_modules(engine: GraphEngine, repo_id: str) -> dict[str, str]:
+    """The repository's manifest Modules: path -> ecosystem."""
+    rows = engine.run_cypher(
+        "MATCH (m:Module) USING INDEX SEEK m:Module(repo_id, name) "
+        "WHERE m.repo_id = $repo_id AND m.name IS NOT NULL AND m.ecosystem IS NOT NULL "
+        "RETURN m.name AS name, m.ecosystem AS ecosystem",
+        {"repo_id": repo_id},
+    )
+    return {row["name"]: row["ecosystem"] for row in rows}
+
+
+def _prune_manifests(engine: GraphEngine, repo_id: str, enabled: frozenset[str]) -> None:
+    """Remove the manifest Modules of ecosystems no longer turned on, with
+    their DEPENDS_ON edges and the Packages only they claimed."""
+    for rel, ecosystem in sorted(_manifest_modules(engine, repo_id).items()):
+        if ecosystem not in enabled:
+            engine.delete_nodes_by_source_file(repo_id, rel)
+
+
+def _index_manifest_file(
+    engine: GraphEngine, repo_id: str, repo_root: Path, rel_path: str, ecosystem: str
+) -> None:
+    """Write a manifest's Module, Packages and DEPENDS_ON edges (indexer/manifests/)
+    in one replace, so a package it no longer declares goes. One that can't be
+    parsed declares none."""
+    files = manifests.RepoFiles(repo_root, _max_file_bytes())
+    dependencies = manifests.ECOSYSTEMS[ecosystem].read(files, rel_path)
+    if dependencies is None:
+        logger.warning("%s: %s is not a readable %s manifest; no package dependencies read", repo_id, rel_path, ecosystem)
+        dependencies = []
+    nodes, rels = manifests.manifest_nodes(repo_id, rel_path, ecosystem, dependencies)
+    engine.replace_file_nodes(repo_id, rel_path, nodes, rels)
 
 
 def _sync_derived(
@@ -419,6 +463,9 @@ def _apply_project_schema(engine: GraphEngine, repo_id: str, repo_root: Path) ->
             {"repo_id": repo_id, "labels": list(NODE_LABELS)},
         )
     _clear_dropped_extension_fields(engine, repo_id, effective)
+    # Package manifests of an ecosystem the schema no longer turns on go; one
+    # turned on is read by the full scan that applies the schema.
+    _prune_manifests(engine, repo_id, _manifest_ecosystems(effective))
 
     spec = filesystem.filesystem_spec(effective)
     disk = _disk_files(repo_root)
@@ -546,7 +593,7 @@ def _max_file_bytes() -> int:
 
 def _skip_reason(
     root_resolved: Path, spellings: list[str], resolved: Path, docs_root: Path | None, mentions_enabled: bool,
-    max_bytes: int,
+    max_bytes: int, ecosystems: frozenset[str] = frozenset(),
 ) -> str | None:
     """Why `index_paths` leaves this file out, or None: a .gitignore ignores
     every one of the caller's `spellings` of it (a link is judged by its own
@@ -556,7 +603,7 @@ def _skip_reason(
     its content. Raises OSError when the file can't be read."""
     if spellings and all(is_gitignored(root_resolved, spelling) for spelling in spellings):
         return GITIGNORED
-    if not _routes(resolved, docs_root, mentions_enabled):
+    if not _routes(resolved, docs_root, mentions_enabled, ecosystems):
         return None
     return content_skip_reason(resolved, max_bytes)
 
@@ -1062,6 +1109,13 @@ def _index_paths(
     effective_now = _effective_or_none(repo_root)
     # False only under a valid `extends: none` schema: the built-in extractors then write nothing.
     builtins_on = effective_now is None or effective_now.extends != "none"
+    # The package ecosystems turned on, and the manifests whose versions a
+    # changed central file or lockfile of the batch decides, read again with it.
+    ecosystems = _manifest_ecosystems(effective_now)
+    if ecosystems and any(manifests.is_manifest_input(posixpath.basename(rel), ecosystems) for rel in by_rel_path):
+        informed = manifests.informed_manifests(sorted(by_rel_path), _manifest_modules(engine, repo_id), ecosystems)
+        for rel in sorted(informed - by_rel_path.keys()):
+            by_rel_path[rel] = root_resolved / rel
 
     def index_one(rel_path: str, resolved: Path) -> None:
         nonlocal indexed
@@ -1076,7 +1130,7 @@ def _index_paths(
         saved = _UNREAD
         try:
             spellings = sorted(supplied.get(rel_path, []))
-            reason = _skip_reason(root_resolved, spellings, resolved, docs_root, mentions_enabled, max_bytes)
+            reason = _skip_reason(root_resolved, spellings, resolved, docs_root, mentions_enabled, max_bytes, ecosystems)
             if reason is not None:
                 extractions.discard(rel_path)  # a router file the mounts pass found changed since
                 shown = spellings[0] if spellings else rel_path
@@ -1095,7 +1149,7 @@ def _index_paths(
                 _index_single_path,
                 engine, repo_id, repo_root, resolved, rel_path,
                 docs_root, mentions_enabled, config, extractions,
-                docs_files, mention_files, batch_services, mounts,
+                docs_files, mention_files, batch_services, mounts, ecosystems,
             )
             saved = extractions.saved(rel_path)
             try:
@@ -1510,11 +1564,14 @@ _CODE_ROUTES = {
 }
 
 
-def _routes(resolved: Path, docs_root: Path | None, mentions_enabled: bool) -> list[str]:
+def _routes(
+    resolved: Path, docs_root: Path | None, mentions_enabled: bool, ecosystems: frozenset[str] = frozenset()
+) -> list[str]:
     """The built-in extractors `_index_single_path` runs on a file, by its
     resolved path (a symlink is routed by its target, as it is keyed): one
     code language or a docs note, then Markdown mentions, then a
-    Containerfile or a compose file. Empty when none would.
+    Containerfile or a compose file, or a package manifest of one of the
+    `ecosystems` the schema turns on. Empty when none would.
     `_would_index` asks the same question for catch-up."""
     routes = []
     markdown = resolved.suffix in _MARKDOWN_SUFFIXES
@@ -1530,6 +1587,8 @@ def _routes(resolved: Path, docs_root: Path | None, mentions_enabled: bool) -> l
         routes.append("containerfile")
     elif name_lower in _COMPOSE_NAMES:
         routes.append("compose")
+    elif manifests.manifest_ecosystem(resolved.name, ecosystems):
+        routes.append("manifest")
     return routes
 
 
@@ -1567,6 +1626,7 @@ def _index_single_path(
     mention_files: list[Path],
     batch_services: set[tuple[str, str, str]],
     mounts: _Mounts,
+    ecosystems: frozenset[str] = frozenset(),
 ) -> int:
     """Extract and upsert one file's graph output, routing by name/extension.
 
@@ -1581,7 +1641,7 @@ def _index_single_path(
     mentions disabled) -- mirrors the original loop's `indexed += 1` count.
     """
     indexed = 0
-    routes = _routes(resolved, docs_root, mentions_enabled)
+    routes = _routes(resolved, docs_root, mentions_enabled, ecosystems)
     if "py" in routes:
         content = read_source(resolved)
         result = extract_python_file(content, rel_path, repo_id, config)
@@ -1723,6 +1783,10 @@ def _index_single_path(
         result = _index_compose_file(engine, repo_id, resolved, rel_path)
         batch_services |= {("Service", service.name, rel_path) for service in result.services}
         batch_services |= {("Container", container.name, "") for container in result.containers}
+        indexed += 1
+    elif "manifest" in routes:
+        ecosystem = manifests.manifest_ecosystem(resolved.name, ecosystems)
+        _index_manifest_file(engine, repo_id, repo_root, rel_path, ecosystem)
         indexed += 1
     return indexed
 
@@ -2478,6 +2542,15 @@ def remove_paths(
         _relink_name_refs(engine, repo_id, set(), removed, shadow_names=shadow_names)
     if any(_is_compose(rel) for rel in removed):
         _relink_owning_services(engine, repo_id, set())
+    # A deleted central version file or lockfile: the projects it informed are
+    # read again without it (index_paths adds them for the gone input).
+    ecosystems = _manifest_ecosystems(_effective_or_none(repo_root))
+    gone_inputs = {rel for rel in removed if manifests.is_manifest_input(posixpath.basename(rel), ecosystems)}
+    if gone_inputs:
+        index_paths(
+            engine, repo_id, repo_root, {repo_root / rel for rel in gone_inputs}, docs_path=docs_path,
+            mentions_enabled=mentions_enabled, sync_provider=False,
+        )
     if mounted:
         mounts = _Mounts(engine, repo_id)
         settle = _stale_mounts(mounts.reload(), mounts.table)
@@ -2649,6 +2722,7 @@ def _would_index(
     mentions_enabled: bool,
     specs: tuple[bool, filesystem.FilesystemSpec | None, docs.DocsSpec | None],
     resolved: Path | None = None,
+    ecosystems: frozenset[str] = frozenset(),
 ) -> bool:
     """Whether `index_paths` would write anything for this file: a built-in
     extractor routes it (`_routes`, as `_index_single_path` does), or a
@@ -2659,7 +2733,7 @@ def _would_index(
             resolved = path.resolve()
         except OSError:
             return False  # index_paths skips it too
-    if _routes(resolved, docs_root, mentions_enabled):
+    if _routes(resolved, docs_root, mentions_enabled, ecosystems):
         return True
     return _provider_represents(rel, specs)
 
@@ -2786,6 +2860,7 @@ def catch_up(
     extracted = _extracted_files(engine, repo_id)
     marks = _skip_marks(engine, repo_id)
     max_bytes = _max_file_bytes()
+    ecosystems = _manifest_ecosystems(_effective_or_none(repo_root))
     walked_rels = set()
     for path, rel in walked:
         walked_rels.add(rel)
@@ -2793,9 +2868,16 @@ def catch_up(
             resolved = path.resolve()
         except OSError:
             continue  # index_paths skips it too
-        if not _would_index(path, rel, docs_root, mentions_enabled, specs, resolved):
+        if manifests.is_manifest_input(resolved.name, ecosystems):
+            # A central version file or lockfile has no node: offered when it
+            # changed, so index_paths reads the projects it informs again.
+            stamp = _stamp_or_none(path)
+            if stamp is not None and stamp >= cutoff:
+                due.add(path)
             continue
-        routed = bool(_routes(resolved, docs_root, mentions_enabled))
+        if not _would_index(path, rel, docs_root, mentions_enabled, specs, resolved, ecosystems):
+            continue
+        routed = bool(_routes(resolved, docs_root, mentions_enabled, ecosystems))
         marked = routed and rel in marks and rel not in extracted
         if rel not in known or marked or (
             rel not in notes and _is_unindexed_note(path, docs_root, mentions_enabled)

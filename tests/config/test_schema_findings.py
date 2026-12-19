@@ -158,3 +158,18 @@ def test_introduced_conflicts_reads_each_file_and_the_switch_once(tmp_path, monk
     assert len(messages) == 1 and messages[0].startswith("Creates a schema conflict: ")
     assert sorted(loads) == ["broken", "r0", "r1", "r2", "r3"]
     assert len(switch_reads) == 1
+
+
+MANIFEST = (
+    "version: 1\n"
+    "relationships:\n"
+    "  - {type: DEPENDS_ON, provider: manifest, from: Module, to: Package, manifest: {ecosystem: nuget}}\n"
+)
+
+
+def test_valid_finding_reports_package_dependencies(tmp_path):
+    on = _repo(tmp_path, "on", MANIFEST)
+    off = _repo(tmp_path, "off", _schema("Widget", "slug"))
+    by_repo = {f["repo_id"]: f for f in project_schema_findings([on, off])}
+    assert by_repo["on"]["status"] == "valid" and by_repo["on"]["detail"].endswith("package dependencies: nuget")
+    assert by_repo["off"]["detail"].endswith("package dependencies: off")

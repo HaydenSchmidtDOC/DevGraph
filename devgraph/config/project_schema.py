@@ -56,6 +56,7 @@ from devgraph.config.project_tools import YAML_LOAD_ERRORS
 from devgraph.config.yaml_bound import bounded_safe_load
 from devgraph.graph.schema import (
     COMMIT_LABEL,
+    MANIFEST_RELATIONSHIP,
     SCHEMA_VERSION,
     NAMED_LABELS,
     NODE_LABELS,
@@ -78,8 +79,9 @@ EXTENDS_MODES: tuple[str, ...] = ("default", "none")
 #: links each filesystem node to its parent folder; "docs" links a docs node
 #: to the nodes a front-matter field names; "git" links file nodes from
 #: version-control history; "ast" lifts the built-in code edges onto file
-#: nodes (devgraph/indexer/providers/).
-PROVIDER_KINDS: tuple[str, ...] = ("builtin", "custom", "filesystem", "docs", "git", "ast")
+#: nodes (devgraph/indexer/providers/); "manifest" turns on the built-in
+#: package-manifest reader for one ecosystem (devgraph/indexer/manifests/).
+PROVIDER_KINDS: tuple[str, ...] = ("builtin", "custom", "filesystem", "docs", "git", "ast", "manifest")
 
 #: Where a user-declared node type's nodes come from: "filesystem" (one node
 #: per file or folder), "docs" (one node per matching Markdown file, filled
@@ -93,6 +95,9 @@ GIT_KINDS: tuple[str, ...] = ("co_change", "modified_by")
 
 #: Which built-in code edge an ast relationship lifts onto file nodes.
 AST_EDGES: tuple[str, ...] = ("imports", "calls", "extends")
+
+#: The package ecosystems a manifest relationship can turn on.
+MANIFEST_ECOSYSTEMS: tuple[str, ...] = ("nuget",)
 
 #: Bounds on a custom declaration.
 MAX_SCRIPT_PATH_LENGTH = 200
@@ -679,6 +684,14 @@ class AstSpec(BaseModel):
     edge: Literal[AST_EDGES]
 
 
+class ManifestSpec(BaseModel):
+    """Which ecosystem's manifests a manifest relationship reads (see devgraph/indexer/manifests/)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ecosystem: Literal[MANIFEST_ECOSYSTEMS]
+
+
 class RelationshipDecl(BaseModel):
     """A user-declared relationship between two effective node labels."""
 
@@ -691,6 +704,7 @@ class RelationshipDecl(BaseModel):
     custom: CustomProvider | None = None
     git: GitSpec | None = None
     ast: AstSpec | None = None
+    manifest: ManifestSpec | None = None
     field: str | None = None
     color: str | None = Field(default=None, pattern=COLOR_PATTERN)
 
@@ -725,7 +739,7 @@ class RelationshipDecl(BaseModel):
 
     @model_validator(mode="after")
     def _check_provider(self) -> RelationshipDecl:
-        for block in ("git", "ast"):
+        for block in ("git", "ast", "manifest"):
             if getattr(self, block) is not None and self.provider != block:
                 raise ValueError(
                     f"relationship {self.type!r} uses the {self.provider} provider; only {block} "
@@ -749,6 +763,20 @@ class RelationshipDecl(BaseModel):
                     f"relationship {self.type!r} uses the builtin provider but is "
                     f"not a built-in relationship type; known types are "
                     f"{', '.join(RELATIONSHIP_TYPES)}"
+                )
+        elif self.provider == "manifest":
+            if self.custom is not None:
+                raise ValueError(
+                    f"relationship {self.type!r} uses the manifest provider, "
+                    f"which must not declare a custom block"
+                )
+            if (self.type, self.from_labels, self.to) != (
+                MANIFEST_RELATIONSHIP[0], (MANIFEST_RELATIONSHIP[1],), MANIFEST_RELATIONSHIP[2]
+            ):
+                raise ValueError(
+                    f"a manifest relationship is exactly type: {MANIFEST_RELATIONSHIP[0]}, "
+                    f"from: {MANIFEST_RELATIONSHIP[1]}, to: {MANIFEST_RELATIONSHIP[2]} "
+                    f"(each manifest file's Module depends on each Package it declares)"
                 )
         elif self.provider == "custom":
             if self.custom is None:
@@ -897,6 +925,21 @@ class ProjectSchema(BaseModel):
                     )
         return self
 
+
+    @model_validator(mode="after")
+    def _check_manifest(self) -> ProjectSchema:
+        manifests = [r for r in self.relationships if r.provider == "manifest"]
+        # One entry: the global schema's layers are merged by relationship type.
+        if len(manifests) > 1:
+            raise ValueError(
+                f"at most one manifest relationship may be declared; found {len(manifests)} "
+                f"(today's only ecosystem is {', '.join(MANIFEST_ECOSYSTEMS)})"
+            )
+        if manifests and self.extends == "none":
+            raise ValueError(
+                "a manifest relationship links the built-in Module and Package labels, which extends: none drops"
+            )
+        return self
 
     @model_validator(mode="after")
     def _check_git_ast(self) -> ProjectSchema:
@@ -1228,7 +1271,10 @@ _STARTER_TEMPLATE = """\
 # Relationships can also come from git history (`provider: git`, between
 # files changed together or from a file to its commits) and from code
 # references (`provider: ast`, lifting imports, calls or extends onto file
-# nodes). A custom-provider entry names a repository script; it runs only
+# nodes). Package dependencies are one relationship, `{{type: DEPENDS_ON,
+# provider: manifest, from: Module, to: Package, manifest: {{ecosystem: nuget}}}}`:
+# each NuGet project file's Module then DEPENDS_ON a Package per package it
+# references. A custom-provider entry names a repository script; it runs only
 # after `devgraph config scripts trust`, only in the script sandbox container.
 # Nothing else in this file is ever run as code.
 #
