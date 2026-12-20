@@ -170,3 +170,23 @@ def test_captured_fixture_tests_pass_on_a_sanitized_capture(tmp_path, monkeypatc
     for name in dir(captured):
         if name.startswith("test_"):
             getattr(captured, name)()
+
+
+def test_dir_listing_file_names_replaced():
+    """Issue #62: file names alone on their lines of `tf dir` were left as they
+    were, so the leak check refused every capture that had one."""
+    raw = "$/Contoso/Payroll Main/Secret Plans:\n$Archive\nsalary_calc.cs\n\n2 item(s)\n"
+    clean, sanitizer = capture.sanitize_all({"dir_recursive": raw})
+    assert capture.leaks(clean, sanitizer.seen) == []
+    files = tfvc.parse_dir(clean["dir_recursive"])
+    assert len(files) == 1 and files[0].startswith("$/Demo/") and files[0].endswith(".cs")
+    assert "2 item(s)" in clean["dir_recursive"]
+
+
+def test_diff_version_suffix_kept():
+    """Issue #62: the `;C<changeset>` tf.exe prints after a compared folder is
+    what broke the parser on a real server, so a capture must keep it."""
+    raw = DIFF.replace("Payroll Dev]", "Payroll Dev;C74570]")
+    clean, _ = capture.sanitize_all({"diff_brief": raw})
+    assert "[file found only in: $/Demo/dir2;C74570]" in clean["diff_brief"]
+    assert tfvc.parse_diff_brief(clean["diff_brief"], "$/Demo/dir1", "$/Demo/dir2")[0][1:] == ("file", "added")

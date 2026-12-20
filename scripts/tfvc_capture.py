@@ -2,12 +2,13 @@
 (issue #62). Read-only: runs only `tf info`, `history`, `changeset`, `diff`,
 `dir`, `merges` and `workspaces`, never through a shell, stdin closed.
 
-Every output is decoded as DevGraph decodes it (the console's OEM code page)
-and sanitized before anything is written: server URLs, collection, team
-project, folder and file names, user and display names, domains, emails,
-workspace, owner and computer names, local paths, comments, check-in note
-values and work item titles become fictional values; the layout, column
-widths, dates, numbers and change types stay. A leak check then looks for
+Every output is decoded as DevGraph decodes it (`tfvc.decode_output`: UTF-8,
+or Windows' ANSI code page) and sanitized before anything is written: server
+URLs, collection, team project, folder and file names (`tf dir`'s too), user
+and display names, domains, emails, workspace, owner and computer names, local
+paths, comments, check-in note values and work item titles become fictional
+values; the layout, column widths, dates, numbers, change types and version
+suffixes (`;C74570`) stay. A leak check then looks for
 every real value seen (and this machine's name, your user name and the
 workspace owner, plus any --forbid string) in the sanitized text, and
 writes nothing if one is still there.
@@ -101,14 +102,16 @@ class Sanitizer:
         return self.segments[key]
 
     def server_path(self, path: str) -> str:
+        """A server path's names replaced; a deletion id or version suffix
+        (`;X12`, `;C74570`, `;T`, `;W`) is kept, since the parsers must meet it."""
         trailing = path[len(path.rstrip()):]
         body = path.rstrip()
-        deletion = re.search(r";X\d+$", body)
-        if deletion:
-            body = body[:deletion.start()]
+        suffix = re.search(r";(?:[XC]\d+|[TW])$", body, re.IGNORECASE)
+        if suffix:
+            body = body[:suffix.start()]
         parts = body[2:].split("/")
         mapped = [self.segment(p, i) for i, p in enumerate(parts)]
-        return "$/" + "/".join(mapped) + (deletion.group(0) if deletion else "") + trailing
+        return "$/" + "/".join(mapped) + (suffix.group(0) if suffix else "") + trailing
 
     def relative_path(self, path: str) -> str:
         sep = "\\" if "\\" in path else "/"
@@ -213,6 +216,18 @@ class Sanitizer:
         if re.match(r"^\$[^/]", line):  # a `tf dir` subfolder
             return "$" + self.segment(line[1:].strip(), 1)
         return line
+
+    def dir_listing(self, text: str) -> str:
+        """`tf dir /recursive`: a `$/...:` line per folder, `$name` subfolders,
+        and file names alone on their lines, which `text` would leave as they are."""
+        out = []
+        for line in text.splitlines():
+            name = line.strip()
+            if not name or name.startswith("$") or re.fullmatch(r"\d+ item\(s\)", name):
+                out.append(self.line(line))
+            else:
+                out.append(line[:len(line) - len(line.lstrip())] + self.segment(name, 1))
+        return "\n".join(out) + ("\n" if text.endswith("\n") else "")
 
     def _any_path(self, path: str) -> str:
         return self.server_path(path) if path.startswith("$/") else self.relative_path(path)
@@ -329,6 +344,8 @@ def sanitize_all(raw: dict[str, str]) -> tuple[dict[str, str], Sanitizer]:
             out[name] = sanitizer.table(text, "User", "Comment")
         elif name == "merges_brief":
             out[name] = sanitizer.table(text, "Author", None)
+        elif name == "dir_recursive":
+            out[name] = sanitizer.dir_listing(text)
         else:
             out[name] = sanitizer.text(text)
     return out, sanitizer

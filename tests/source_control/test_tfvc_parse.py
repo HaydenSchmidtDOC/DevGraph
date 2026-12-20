@@ -89,12 +89,39 @@ def test_parse_brief_latest_id():
     assert tfvc.parse_latest("No history entries were found for the item and version combination specified.\n") is None
 
 
-def test_decode_oem_codepage_non_ascii(monkeypatch, tmp_path):
+def test_decode_fallback_codepage_non_ascii(monkeypatch, tmp_path):
     tf = FakeTf(changesets=[FakeChangeset(7, "Zoë Exämple", "2024-01-02T10:00:00", "Café: naïve fix", [("edit", "a.py")])])
     monkeypatch.setattr(tfvc, "_encoding", lambda: "cp850")
     monkeypatch.setattr(tfvc, "run_tf", lambda args, cwd, timeout=60: render_detailed(tf.changesets, tf).encode("cp850"))
     [changeset] = tfvc.read_history(tmp_path, None, 7)
     assert (changeset.user, changeset.comment) == ("Zoë Exämple", "Café: naïve fix")
+
+
+@pytest.mark.parametrize("version", ["tf16", "tf17"])
+def test_decode_real_server_character_sets(monkeypatch, tmp_path, version):
+    """Issue #62: tf.exe 16.171 writes Windows' ANSI code page (cp1252 here),
+    17.14 UTF-8; both decoded to the same text, accented file names included."""
+    monkeypatch.setattr(tfvc, "_encoding", lambda: "cp1252")
+    history = (FIXTURES / f"history_detailed_{version}_de.txt").read_bytes()
+    changeset = (FIXTURES / f"changeset_{version}_de.txt").read_bytes()
+    monkeypatch.setattr(tfvc, "run_tf", lambda args, cwd, timeout=60: history if args[0] == "history" else changeset)
+    newest = tfvc.read_history(tmp_path, None, 74570)[-1]
+    assert newest.comment == "Umlaute in Dateinamen unterstützen"
+    assert newest.items[0] == ("add", "$/Demo/Main/tools/Größe.txt")
+    assert newest.date == "20.12.2026 10:15:30"
+    assert tfvc.work_items(tmp_path, 74570) == [("4712", "Größe der Ablage prüfen")]
+
+
+@pytest.mark.parametrize("data, encoding", [
+    (b"\xef\xbb\xbfa.cs: files differ\r\n", "utf-8-sig"),
+    ("unterstützen".encode(), "utf-8"),
+    (b"plain ascii", "utf-8"),
+    ("unterstützen".encode("cp1252"), "cp1252"),
+])
+def test_output_encoding(monkeypatch, data, encoding):
+    monkeypatch.setattr(tfvc, "_encoding", lambda: "cp1252")
+    assert tfvc.output_encoding(data) == encoding
+    assert not tfvc.decode_output(data).startswith("\ufeff")
 
 
 def test_dates_converted_to_utc_via_parser(monkeypatch):

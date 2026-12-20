@@ -5,12 +5,14 @@ history, work items and file versions.
 Registers the workspace in a throw-away registry (never your own), runs
 `devgraph register --full`, turns the issue source on and re-syncs
 (`rescan --full`) so work items are linked, then calls the MCP tools the
-TFVC support feeds and prints PASS / FAIL / SKIP per step. The repository's
-graph is removed at the end.
+TFVC support feeds and prints PASS / FAIL / SKIP per step. Comments and
+work item titles are checked for signs of a wrong character set, and for
+`--expect-text` exactly when given. The repository's graph is removed at the end.
 
 Usage (the venv's python, Neo4j running, tf.exe on PATH or DEVGRAPH_TF_PATH):
     python scripts/tfvc_smoke.py --workspace C:\\work\\Demo\\Main
     python scripts/tfvc_smoke.py --workspace C:\\work\\Demo\\Main --base-ref $/Demo/Main --head-ref $/Demo/Dev
+    python scripts/tfvc_smoke.py --workspace C:\\work\\Demo\\Main --expect-text unterstützen
 
 Exit code 0 when no step failed. See docs/tfvc-smoke-checklist.md.
 """
@@ -20,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -59,8 +62,17 @@ def subprocess_cli(args: list[str]) -> tuple[int, str]:
     return proc.returncode, proc.stdout + proc.stderr
 
 
+def garbled(text: str) -> bool:
+    """Whether `text` shows signs of being decoded in the wrong character set:
+    a replacement character, box-drawing characters (UTF-8 read in an OEM
+    code page: "ü" became "├╝"), or UTF-8 read in an ANSI code page ("Ã¼").
+    Not every wrong decoding shows (ANSI read as OEM turned "ü" into "³"):
+    `--expect-text` checks a known string exactly."""
+    return bool(re.search(r"[\ufffd\u2500-\u259f]|Ã[\u0080-\u00bf]", text))
+
+
 def run(workspace: Path, base_ref: str | None, head_ref: str | None, symbol: str | None,
-        cli: Callable[[list[str]], tuple[int, str]] = subprocess_cli) -> Smoke:
+        cli: Callable[[list[str]], tuple[int, str]] = subprocess_cli, expect_text: str | None = None) -> Smoke:
     from devgraph.config.settings import get_settings
     from devgraph.graph.engine import GraphEngine
     from devgraph.mcp import tools
@@ -81,7 +93,7 @@ def run(workspace: Path, base_ref: str | None, head_ref: str | None, symbol: str
     smoke.check("tf info names a server path", lambda: tfvc.server_path(workspace) or _raise("no Server path"))
 
     def register() -> str:
-        cli_ok(["register", str(workspace), "--full"])
+        out = cli_ok(["register", str(workspace), "--full"])
         registry = RepoRegistry(get_settings().registry_db_path)
         try:
             (record,) = [r for r in registry.list_repos() if Path(r.path).resolve() == workspace]
@@ -90,6 +102,8 @@ def run(workspace: Path, base_ref: str | None, head_ref: str | None, symbol: str
         if record.source_control != "tfvc":
             raise RuntimeError(f"registered as {record.source_control!r}, not tfvc")
         state["repo_id"] = record.repo_id
+        if "history indexing failed" in out:  # registered all the same, and exit code 0
+            raise RuntimeError(" ".join(out[out.index("history indexing failed"):].split())[:300])
         return f"repo_id {record.repo_id}, last changeset {record.last_indexed_commit}"
 
     smoke.check("register --full (scan + history)", register)
@@ -119,11 +133,31 @@ def run(workspace: Path, base_ref: str | None, head_ref: str | None, symbol: str
             return f"{n} changeset(s), newest {dated['name']} at {dated['d']}"
 
         smoke.check("changesets as Commit nodes, UTC dates", commits)
+
+        def text() -> str:
+            rows = engine.run_cypher(
+                "MATCH (c:Commit {repo_id: $r}) RETURN c.name AS name, c.message AS text "
+                "UNION MATCH (i:Issue {repo_id: $r}) RETURN i.name AS name, i.title AS text", {"r": repo_id})
+            bad = [row["name"] for row in rows if garbled(row["text"] or "")]
+            if bad:
+                raise RuntimeError(f"garbled characters in {', '.join(bad[:5])}: wrong character set")
+            if expect_text is not None:
+                found = [row["name"] for row in rows if expect_text in (row["text"] or "")]
+                if not found:
+                    raise RuntimeError(f"{expect_text!r} is in no changeset comment or work item title")
+                return f"{len(rows)} comment(s) and title(s) clean; {expect_text!r} in {found[0]}"
+            return f"{len(rows)} comment(s) and title(s) clean (no --expect-text given)"
+
+        smoke.check("comments and work item titles read in the right character set", text)
         modules = "MATCH (m:Module {repo_id: $r}) WHERE m.last_modified_at IS NOT NULL RETURN count(m) AS n"
         entities = ("MATCH (n {repo_id: $r}) WHERE (n:Function OR n:Class) AND n.last_modified_at IS NOT NULL "
                     "RETURN count(n) AS n")
+        python = ("MATCH (n {repo_id: $r}) WHERE (n:Function OR n:Class) AND n.file ENDS WITH '.py' "
+                  "RETURN count(n) AS n")
+        no_python = "SKIP: Function/Class recency covers Python files only, and this workspace has none"
         smoke.check("Module recency", lambda: f"{_nonzero(count(modules))} module(s)")
-        smoke.check("Function/Class recency (#63)", lambda: f"{_nonzero(count(entities))} entity(ies)")
+        smoke.check("Function/Class recency (#63)",
+                    lambda: no_python if not count(python) else f"{_nonzero(count(entities))} entity(ies)")
 
         busiest = engine.run_cypher(
             "MATCH (c:Commit {repo_id: $r})-[:MODIFIES]->(m:Module {repo_id: $r}) "
@@ -140,6 +174,8 @@ def run(workspace: Path, base_ref: str | None, head_ref: str | None, symbol: str
 
         smoke.check("blame_component", blame)
         def recent(entity_type: str) -> str:
+            if entity_type == "Function" and not count(python):
+                return no_python
             rows = tools.list_recent_changes(engine, repo_id, within_commits=10, entity_type=entity_type)["results"]
             return f"{_nonzero(len(rows))} row(s)"
 
@@ -213,6 +249,8 @@ def main(argv: list[str] | None = None, cli: Callable[[list[str]], tuple[int, st
     parser.add_argument("--base-ref", help="a branch folder, e.g. $/Demo/Main (with --head-ref)")
     parser.add_argument("--head-ref", help="a branch folder, e.g. $/Demo/Dev")
     parser.add_argument("--symbol", help="the function find_callers looks up (default: the most called one)")
+    parser.add_argument("--expect-text", help="non-ASCII text a changeset comment or work item title holds, "
+                        "e.g. unterstützen: checked exactly, to catch a wrong character set")
     args = parser.parse_args(argv)
     if not args.workspace.is_dir():
         parser.error(f"no such folder: {args.workspace}")
@@ -224,7 +262,7 @@ def main(argv: list[str] | None = None, cli: Callable[[list[str]], tuple[int, st
         os.environ["DEVGRAPH_REGISTRY_DB_PATH"] = str(Path(folder) / "registry.sqlite3")
         get_settings.cache_clear()
         try:
-            smoke = run(args.workspace, args.base_ref, args.head_ref, args.symbol, cli)
+            smoke = run(args.workspace, args.base_ref, args.head_ref, args.symbol, cli, args.expect_text)
         finally:
             if saved is None:
                 os.environ.pop("DEVGRAPH_REGISTRY_DB_PATH", None)

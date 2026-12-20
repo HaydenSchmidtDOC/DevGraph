@@ -58,9 +58,24 @@ def test_unknown_diff_line_raises(line):
         tfvc.parse_diff_brief(line + "\n", "$/Demo/Main", "$/Demo/Dev")
 
 
+@pytest.mark.parametrize("fixture", ["diff_brief_tf16_issue62.txt", "diff_brief_tf17_issue62.txt"])
+def test_parse_diff_brief_real_server_layout(monkeypatch, fixture):
+    """Issue #62: tf.exe 16.171 names the folders with their `;C<changeset>`
+    (the first issue #62 report: "folder found only under: $/<Project>/<Repo>/Main;C74570"),
+    and 17.14 writes UTF-8 after a byte order mark."""
+    monkeypatch.setattr(tfvc, "_encoding", lambda: "cp1252")  # Windows' ANSI code page, English/German
+    text = tfvc.decode_output((FIXTURES / fixture).read_bytes()).replace("\r\n", "\n")
+    assert tfvc.parse_diff_brief(text, "$/Demo/Main", "$/Demo/Dev") == [
+        ("Documentation", "folder", "removed"), ("tools/Größe.txt", "file", "added"),
+        ("app/store.cs", "file", "modified"),
+    ]
+
+
 @pytest.mark.parametrize("paths", ["relative", "full"])
-def test_folder_refs_statuses_and_views(tf, tmp_path, paths):
-    tf.diff_paths = paths
+@pytest.mark.parametrize("versions, bom", [(False, False), (True, False), (True, True)],
+                         ids=["inferred", "tf16-versions", "tf17-bom"])
+def test_folder_refs_statuses_and_views(tf, tmp_path, paths, versions, bom):
+    tf.diff_paths, tf.diff_versions, tf.diff_bom = paths, versions, bom
     comparison, changes = _compare(tmp_path, "$/Demo/Main", "$/Demo/Dev")
     assert {p: c.status for p, c in changes.items()} == {
         "app/store.py": "modified", "app/extra.py": "added", "legacy.py": "removed",

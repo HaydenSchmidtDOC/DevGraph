@@ -55,12 +55,20 @@ python -m pytest -q tests/source_control/test_tfvc_captured.py tests/source_cont
 `test_tfvc_captured.py` is skipped until a capture exists. A failure means a parser disagrees
 with real output: report it on issue #62 with the failing test and the sanitized file.
 
-## 4. Culture and code page
+## 4. Culture and character set
 
 Repeat steps 1 to 3 once with a non-English Windows display language or format (for example
-German: `Set-Culture de-DE`, then a new console), and with a changeset comment holding non-ASCII
-text (`äöü`). Dates are read back in the console's culture and output is decoded in its OEM code
-page, so these are the formats most likely to differ.
+German: `Set-Culture de-DE`, then a new console), with a changeset comment or work item title
+holding non-ASCII text, and a file whose name has it too (`Größe.txt`). Pass that text to the
+smoke test, which then checks it was read back exactly:
+
+```
+python scripts/tfvc_smoke.py --workspace <workspace folder> --expect-text unterstützen
+```
+
+Dates are read back in the console's culture. tf.exe's output is UTF-8 from Visual Studio 2022's
+tf.exe (17.x) and Windows' ANSI code page from Visual Studio 2019's (16.x); DevGraph tells them
+apart by the bytes. Run both versions if both are in use.
 
 ## 5. Report
 

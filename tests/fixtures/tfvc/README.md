@@ -16,8 +16,21 @@ documentation or inferred from it. Nothing here was captured from a live server.
 
 `tests/source_control/fake_tf.py` renders further history in the documented
 detailed format for the sync tests (inferred, same layout as
-`history_detailed_docs.txt`), and the tests build an OEM-code-page (cp850)
-variant of it with a non-ASCII comment.
+`history_detailed_docs.txt`).
+
+The `_tf16_` and `_tf17_` files reproduce, in bytes, what the issue #62 lab run
+(Azure DevOps Server, German and English formats, Dec 2026) found tf.exe 16.171
+(Visual Studio 2019) and 17.14 (Visual Studio 2022) write. Their content is
+made up and their layout is that of the files above; what they carry from the
+run is the character set, the byte order mark and the version suffix. They are
+stored byte for byte (`.gitattributes`), CRLF line ends included.
+
+| File | What it carries |
+| --- | --- |
+| `history_detailed_tf16_de.txt`, `changeset_tf16_de.txt` | Windows' ANSI code page (cp1252): a comment, a file name (`Größe.txt`) and a work item title with umlauts; de-DE dates. |
+| `history_detailed_tf17_de.txt`, `changeset_tf17_de.txt` | The same in UTF-8. |
+| `diff_brief_tf16_issue62.txt` | cp1252, with the `;C<changeset>` suffix after each compared folder (the layout of the line quoted in the first issue #62 report). |
+| `diff_brief_tf17_issue62.txt` | The same in UTF-8 after a byte order mark. Whether 17.14 prints the suffix too wasn't seen: the run stopped at the byte order mark. |
 
 Checked against the installed tf.exe 16.171 (Visual Studio 2019), offline:
 `/format:xml` is refused for `history` (`TF10120: The value xml is not supported

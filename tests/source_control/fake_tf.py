@@ -36,6 +36,8 @@ class FakeTf:
         self.cwds: list[Path] = []
         self.fail: str | None = None  # a message every command fails with
         self.diff_paths = "relative"  # how `tf diff /format:brief` prints a path: "relative" or "full"
+        self.diff_versions = False  # echo each folder's `;C<n>` after it, as tf.exe 16.171 does (issue #62)
+        self.diff_bom = False  # a UTF-8 byte order mark first, as tf.exe 17.14 writes (issue #62)
 
     def install(self, monkeypatch) -> FakeTf:
         monkeypatch.setattr(tfvc, "run_tf", self.run)
@@ -75,7 +77,7 @@ class FakeTf:
             target.write_bytes(max(known)[1])
             return b""
         if command == "diff":
-            return self.render_diff(args).encode()
+            return (b"\xef\xbb\xbf" if self.diff_bom else b"") + self.render_diff(args).encode()
         if command == "dir":
             folder, _, version = args[1].partition(";")
             files = sorted(self.tree(folder, self._version(version)))
@@ -114,7 +116,8 @@ class FakeTf:
         (tests/fixtures/tfvc/diff_brief_inferred.txt)."""
         (base, vb), (head, vh) = ((p.split(";")[0], self._version(p.split(";")[1])) for p in args[1:3])
         left, right = self.tree(base, vb), self.tree(head, vh)
-        lines = [f"Diff folder   : {base}", f"against folder: {head}"]
+        named = {base: args[1], head: args[2]} if self.diff_versions else {base: base, head: head}
+        lines = [f"Diff folder   : {named[base]}", f"against folder: {named[head]}"]
 
         def shown(rel):
             return f"{base}/{rel}" if self.diff_paths == "full" else rel.replace("/", "\\")
@@ -126,10 +129,10 @@ class FakeTf:
                 if "/" in rel and not any(o.split("/")[0] == top for o in other):
                     if top not in done:
                         done.add(top)
-                        lines.append(f"{top} : [folder found only under: {folder}]")
+                        lines.append(f"{top} : [folder found only under: {named[folder]}]")
                 else:
                     lines.append(f"{rel if self.diff_paths == 'relative' else folder + '/' + rel} : "
-                                 f"[file found only in: {folder}]")
+                                 f"[file found only in: {named[folder]}]")
 
         only(set(left) - set(right), base, right)
         only(set(right) - set(left), head, left)
