@@ -1,0 +1,25 @@
+﻿Diff folder   : $/Demo/Main;C21
+against folder: $/Demo/Dev;C21
+===================================================================
+Documentation : [folder found only under: $/Demo/Main;C21]
+
+Diff folder   : $/Demo/Main/docs;C21
+against folder: $/Demo/Dev/docs;C21
+===================================================================
+
+Diff folder   : $/Demo/Main/app;C21
+against folder: $/Demo/Dev/app;C21
+===================================================================
+export : [folder found only under: $/Demo/Dev/app;C21]
+
+Diff folder   : $/Demo/Main/src;C21
+against folder: $/Demo/Dev/src;C21
+===================================================================
+Legacy.cs : [file found only in: $/Demo/Main/src;C21]
+
+Diff folder   : $/Demo/Main/app/billing;C21
+against folder: $/Demo/Dev/app/billing;C21
+===================================================================
+Größe.txt : [file found only in: $/Demo/Dev/app/billing;C21]
+C:\work\Demo\Dev\app\billing\invoice.py: files differ
+C:\work\Demo\Dev\app\billing\tax.py: files differ

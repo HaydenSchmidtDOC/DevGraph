@@ -314,6 +314,10 @@ _DIFF_NOISE = re.compile(r"^(?:\s*|Diff folder\s*:.*|against folder\s*:.*|File: 
 #: A version suffix tf.exe echoes after a server path, as given (`;C74570`).
 #: TFVC names can't hold `;`, so it is never part of the name.
 _VERSION_SUFFIX = re.compile(r";[^;/\\]*$")
+_DIFF_HEADER = re.compile(r"^Diff folder\s*:\s*(.*?)\s*$")
+#: A local path (`C:\...`, `\\server\share\...`): tf.exe names a changed file in
+#: a mapped folder by its path in the workspace (issue #62 lab rerun).
+_LOCAL_ABSOLUTE = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\)")
 
 
 def parse_diff_brief(text: str, base: str, head: str) -> list[tuple[str, str, str]]:
@@ -322,42 +326,63 @@ def parse_diff_brief(text: str, base: str, head: str) -> list[tuple[str, str, st
     "modified"/"removed" (only in base)/"added" (only in head)). Line
     layouts are tf.exe's resource strings `FilesDiffer`, `DiffNonCommonFile`
     and `DiffNonCommonFolder`; any other line but the headers is an error,
-    so an unexpected format fails rather than drops changes. A folder or
-    path may carry the version it was compared at (`$/P/Main;C74570`, as
-    tf.exe 16.171 prints it against a real server), which is dropped."""
+    so an unexpected format fails rather than drops changes.
+
+    Against a real server (issue #62, tf.exe 16.171 and 17.14 alike) the
+    output has a section per subfolder present on both sides, each opened by
+    a `Diff folder` header; a one-sided item is named relative to the folder
+    in its brackets, which is that section's; a changed file is named by its
+    local path when the folder is mapped in the workspace; and a folder or
+    path carries the version it was compared at (`$/P/Main;C74570`), which
+    is dropped."""
     out = []
+    section = ""  # the current section's folder, relative to the compared folders
     for line in text.splitlines():
+        header = _DIFF_HEADER.match(line)
+        if header:
+            located = _locate(header.group(1), base, head)
+            section = located[1] if located else ""
+            continue
         if _DIFF_NOISE.match(line):
             continue
         only = _ONLY_IN.match(line)
         if only:
             path, kind, folder = only.groups()
-            side = _side(folder, base, head)
-            if side is None:
+            located = _locate(folder, base, head)
+            if located is None:
                 raise TfError(f"tf diff named a folder outside the comparison: {line.strip()[:200]!r}")
-            out.append((_relative(path, base, head), kind, "removed" if side == "base" else "added"))
+            side, within = located
+            out.append((_relative(path, base, head, within), kind, "removed" if side == "base" else "added"))
             continue
         differs = _DIFFERS.match(line)
         if differs:
-            out.append((_relative(differs.group(1), base, head), "file", "modified"))
+            out.append((_relative(differs.group(1), base, head, section), "file", "modified"))
             continue
         raise TfError(f"unrecognised tf diff output line: {line.strip()[:200]!r}")
     return out
 
 
-def _side(folder: str, base: str, head: str) -> str | None:
-    folder = _VERSION_SUFFIX.sub("", folder.strip()).rstrip("/").lower()
-    if folder == base.rstrip("/").lower():
-        return "base"
-    if folder == head.rstrip("/").lower():
-        return "head"
+def _locate(folder: str, base: str, head: str) -> tuple[str, str] | None:
+    """Which compared folder a server `folder` is, or is under ("base" or
+    "head"), and its path relative to it ("" for the folder itself); None
+    when it is neither (a local path, or outside the comparison)."""
+    folder = _VERSION_SUFFIX.sub("", folder.strip()).rstrip("/")
+    for side, root in (("base", base), ("head", head)):
+        if folder.lower() == root.rstrip("/").lower():
+            return side, ""
+    for side, root in sorted((("base", base), ("head", head)), key=lambda pair: -len(pair[1])):
+        rel = repo_relative(root, folder)
+        if rel is not None:
+            return side, rel
     return None
 
 
-def _relative(path: str, base: str, head: str) -> str:
+def _relative(path: str, base: str, head: str, within: str = "") -> str:
     """A tf diff path as relative to the compared folders: a server path under
-    either, else (already relative) with forward slashes."""
-    path = path.strip().replace("\\", "/")
+    either; a local path, by its name, in the section's folder `within`; else
+    (relative to `within`) with forward slashes."""
+    raw = path.strip()
+    path = raw.replace("\\", "/")
     if path.startswith("$/"):
         path = _VERSION_SUFFIX.sub("", path)
         for folder in (base, head):
@@ -365,7 +390,10 @@ def _relative(path: str, base: str, head: str) -> str:
             if rel is not None:
                 return rel
         raise TfError(f"tf diff named a path outside the comparison: {path[:200]!r}")
-    return path.removeprefix("./").strip("/")
+    if _LOCAL_ABSOLUTE.match(raw):
+        path = path.rstrip("/").rsplit("/", 1)[-1]
+    path = path.removeprefix("./").strip("/")
+    return f"{within}/{path}" if within else path
 
 
 def parse_dir(text: str) -> list[str]:

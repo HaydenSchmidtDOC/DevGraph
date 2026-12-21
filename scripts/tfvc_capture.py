@@ -42,6 +42,7 @@ FAKE_LOCAL = r"C:\work\Demo"
 _URL = re.compile(r"https?://[^\s'\"<>]+")
 _SERVER_PATH = re.compile(r"\$/[^:;\]\r\n\"]*")
 _LOCAL_PATH = re.compile(r"\b[A-Za-z]:\\[^\r\n:;\"]*")
+_LOCAL_ABSOLUTE = re.compile(r"^\s*(?:[A-Za-z]:[\\/]|\\\\)")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _PERSON_FIELD = re.compile(r"^(\s*)(User|Checked in by|Owner|Lock owner|Assigned To|Author)(\s*:\s*)(.*?)\s*$")
 _NAME_FIELD = re.compile(r"^(\s*)(Workspace|Computer|Collection|Server|Name)(\s*:\s*)(.*?)\s*$")
@@ -230,7 +231,19 @@ class Sanitizer:
         return "\n".join(out) + ("\n" if text.endswith("\n") else "")
 
     def _any_path(self, path: str) -> str:
-        return self.server_path(path) if path.startswith("$/") else self.relative_path(path)
+        if path.startswith("$/"):
+            return self.server_path(path)
+        if _LOCAL_ABSOLUTE.match(path):
+            return self.local_path(path)
+        return self.relative_path(path)
+
+    def local_path(self, path: str) -> str:
+        """A local path (tf diff names a changed file by its path in the
+        workspace) under the fictional workspace folder, its names replaced;
+        it stays a local path, which the diff parser reads by its file name."""
+        self._local(path)
+        parts = [p for p in re.split(r"[\\/]", path.strip()) if p][1:]
+        return FAKE_LOCAL + "".join("\\" + self.segment(p, i + 1) for i, p in enumerate(parts))
 
     def _local(self, path: str) -> None:
         for part in re.split(r"[\\/]", path.strip()):
@@ -308,6 +321,11 @@ def default_forbidden(workspaces_text: str = "") -> set[str]:
     return {v for v in values if v and len(v) >= 3}
 
 
+def _versioned(ref: str) -> str:
+    """A server path with `;T` (latest) unless it names a version."""
+    return ref if ";" in ref else f"{ref};T"
+
+
 def capture(workspace: Path, changeset: int | None, base_ref: str | None, head_ref: str | None,
             dir_folder: str | None, count: int) -> tuple[dict[str, str], str]:
     """The raw outputs, by fixture name, and `tf workspaces` (for the leak check only)."""
@@ -325,7 +343,10 @@ def capture(workspace: Path, changeset: int | None, base_ref: str | None, head_r
     if number is not None:
         raw["changeset"] = tf("changeset", str(number), "/noprompt")
     if base_ref and head_ref:
-        raw["diff_brief"] = tf("diff", base_ref, head_ref, "/recursive", "/format:brief", "/noprompt")
+        # With a version on each ref, as DevGraph runs it: without one tf.exe prints the
+        # mapped folders' local paths in the headers instead (issue #62 lab rerun).
+        raw["diff_brief"] = tf("diff", _versioned(base_ref), _versioned(head_ref), "/recursive", "/format:brief",
+                               "/noprompt")
         raw["merges_brief"] = tf("merges", base_ref, head_ref, "/recursive", "/format:brief", "/noprompt")
     if dir_folder:
         raw["dir_recursive"] = tf("dir", dir_folder, "/recursive", "/noprompt")
