@@ -1,0 +1,5 @@
+Diff folder   : $/Demo/Main;C74570
+against folder: $/Demo/Dev;C74570
+Documentation : [folder found only under: $/Demo/Main;C74570]
+tools\Größe.txt : [file found only in: $/Demo/Dev;C74570]
+app\store.cs: files differ

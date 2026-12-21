@@ -1,2 +1,5 @@
 # Vendored third-party files ship byte-for-byte (their hash is pinned): no line-ending conversion.
 devgraph/dashboard/static/vendor/** -text
+# tf.exe output fixtures in its own character set with CRLF line ends: kept byte for byte, also in patches.
+tests/fixtures/tfvc/*_tf16_* binary
+tests/fixtures/tfvc/*_tf17_* binary

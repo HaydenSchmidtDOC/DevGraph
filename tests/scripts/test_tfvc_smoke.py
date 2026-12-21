@@ -95,3 +95,52 @@ def test_smoke_help():
     with pytest.raises(SystemExit) as exc:
         smoke.main(["--help"])
     assert exc.value.code == 0
+
+
+def test_smoke_function_steps_skip_without_python(tmp_path, monkeypatch, engine, capsys):
+    """Issue #62 (third problem of the first run): Function/Class recency covers Python
+    files only, so a C#-only workspace reports SKIP, not FAIL."""
+    root = tmp_path / "cs"
+    (root / "$tf").mkdir(parents=True)
+    source = b"namespace Demo { public class Store { public int Save(int x) { return x; } } }\n"
+    (root / "Store.cs").write_bytes(source)
+    FakeTf(changesets=[FakeChangeset(1, "Ana Example", "2024-01-02T10:00:00", "Add store", [("add", "Store.cs")])],
+           contents={("$/Demo/Main/Store.cs", 1): source}).install(monkeypatch)
+    try:
+        code = smoke.main(["--workspace", str(root)], cli=_in_process)
+    finally:
+        for row in engine.run_cypher("MATCH (r:Repository) WHERE r.path = $p RETURN r.repo_id AS id", {"p": str(root)}):
+            engine.delete_repository(row["id"])
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "SKIP Function/Class recency (#63): Function/Class recency covers Python files only" in out
+    assert "SKIP list_recent_changes Function" in out
+    assert "PASS list_recent_changes Module" in out
+
+
+def test_smoke_checks_text_character_set(workspace, capsys):
+    """Issue #62: a garbled comment fails, and --expect-text must be found exactly."""
+    root, tf = workspace
+    tf.changesets[1].work_items = [("4711", "Größe der Ablage prüfen")]
+    assert smoke.main(["--workspace", str(root), "--expect-text", "prüfen"], cli=_in_process) == 0
+    assert "PASS comments and work item titles read in the right character set" in capsys.readouterr().out
+    tf.changesets[1].work_items = [("4711", "GrÃ¶ÃŸe der Ablage prÃ¼fen")]
+    assert smoke.main(["--workspace", str(root)], cli=_in_process) == 1
+    assert ("FAIL comments and work item titles read in the right character set: RuntimeError: garbled characters "
+            "in 4711") in capsys.readouterr().out
+    tf.changesets[1].work_items = [("4711", "Gr÷¯e der Ablage pr³fen")]  # ANSI read as OEM: not caught by eye
+    assert smoke.main(["--workspace", str(root), "--expect-text", "prüfen"], cli=_in_process) == 1
+    assert "'prüfen' is in no changeset comment or work item title" in capsys.readouterr().out
+
+
+def test_smoke_register_fails_when_history_fails(workspace, monkeypatch, capsys):
+    """Issue #62: without Git, registration printed a warning and exited 0, so the step passed."""
+    import sys
+
+    monkeypatch.setitem(sys.modules, "devgraph.indexer.git_history.extractor", None)  # as GitPython without git
+    root, _ = workspace
+    assert smoke.main(["--workspace", str(root)], cli=_in_process) == 1
+    out = capsys.readouterr().out
+    assert ("FAIL register --full (scan + history): RuntimeError: history indexing failed: TFVC history needs Git "
+            "installed") in out
+    assert "PASS remove (graph and registration)" in out  # the failed step still cleans up

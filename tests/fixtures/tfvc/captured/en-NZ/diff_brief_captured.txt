@@ -1,0 +1,24 @@
+Diff folder   : $/Demo/Main;T
+against folder: $/Demo/Dev;T
+===================================================================
+dir2 : [folder found only under: $/Demo/Main;T]
+
+Diff folder   : $/Demo/Main/docs;T
+against folder: $/Demo/Dev/docs;T
+===================================================================
+
+Diff folder   : $/Demo/Main/dir4;T
+against folder: $/Demo/Dev/dir4;T
+===================================================================
+dir9 : [folder found only under: $/Demo/Dev/dir4;T]
+
+Diff folder   : $/Demo/Main/src;T
+against folder: $/Demo/Dev/src;T
+===================================================================
+file1.cs : [file found only in: $/Demo/Main/src;T]
+
+Diff folder   : $/Demo/Main/dir4/dir5;T
+against folder: $/Demo/Dev/dir4/dir5;T
+===================================================================
+file10.py : [file found only in: $/Demo/Dev/dir4/dir5;T]
+C:\work\Demo\dir11\dir12\Dev\dir4\dir5\file8.py: files differ

@@ -1,0 +1,14 @@
+Changeset: 74570
+User: Ana Example
+Date: 20.12.2026 10:15:30
+
+Comment:
+  Umlaute in Dateinamen unterstützen
+
+Items:
+  add $/Demo/Main/tools/Größe.txt
+
+Work Items:
+  ID     Type        State   Assigned To   Title
+  ------ ----------- ------- ------------- ------------------------------
+  4712   Task        Active  Ben Example   Größe der Ablage prüfen

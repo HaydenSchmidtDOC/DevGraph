@@ -1,0 +1,22 @@
+-------------------------------------------------------------------------------
+Changeset: 74570
+User: Ana Example
+Date: 20.12.2026 10:15:30
+
+Comment:
+  Umlaute in Dateinamen unterstützen
+
+Items:
+  add  $/Demo/Main/tools/Größe.txt
+  edit $/Demo/Main/app/store.cs
+
+-------------------------------------------------------------------------------
+Changeset: 74569
+User: Ben Example
+Date: 19.12.2026 09:02:11
+
+Comment:
+  Speicher bereinigen
+
+Items:
+  edit $/Demo/Main/app/store.cs

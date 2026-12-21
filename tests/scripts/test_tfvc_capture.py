@@ -170,3 +170,50 @@ def test_captured_fixture_tests_pass_on_a_sanitized_capture(tmp_path, monkeypatc
     for name in dir(captured):
         if name.startswith("test_"):
             getattr(captured, name)()
+
+
+def test_dir_listing_file_names_replaced():
+    """Issue #62: file names alone on their lines of `tf dir` were left as they
+    were, so the leak check refused every capture that had one."""
+    raw = "$/Contoso/Payroll Main/Secret Plans:\n$Archive\nsalary_calc.cs\n\n2 item(s)\n"
+    clean, sanitizer = capture.sanitize_all({"dir_recursive": raw})
+    assert capture.leaks(clean, sanitizer.seen) == []
+    files = tfvc.parse_dir(clean["dir_recursive"])
+    assert len(files) == 1 and files[0].startswith("$/Demo/") and files[0].endswith(".cs")
+    assert "2 item(s)" in clean["dir_recursive"]
+
+
+def test_diff_version_suffix_kept():
+    """Issue #62: the `;C<changeset>` tf.exe prints after a compared folder is
+    what broke the parser on a real server, so a capture must keep it."""
+    raw = DIFF.replace("Payroll Dev]", "Payroll Dev;C74570]")
+    clean, _ = capture.sanitize_all({"diff_brief": raw})
+    assert "[file found only in: $/Demo/dir2;C74570]" in clean["diff_brief"]
+    assert tfvc.parse_diff_brief(clean["diff_brief"], "$/Demo/dir1", "$/Demo/dir2")[0][1:] == ("file", "added")
+
+
+def test_diff_sections_and_local_paths_sanitized():
+    """Issue #62 lab rerun: real tf diff has a section per subfolder and names a changed
+    file by its local path; sanitized, both stay parseable and nothing real is left."""
+    raw = ("Diff folder   : $/Contoso/Payroll Main;C21\nagainst folder: $/Contoso/Payroll Dev;C21\n" + "=" * 67 + "\n"
+           "Secret Plans : [folder found only under: $/Contoso/Payroll Main;C21]\n\n"
+           "Diff folder   : $/Contoso/Payroll Main/salary;C21\nagainst folder: $/Contoso/Payroll Dev/salary;C21\n"
+           + "=" * 67 + "\nbonus_calc.cs : [file found only in: $/Contoso/Payroll Dev/salary;C21]\n"
+           "C:\\Users\\jdoe\\Contoso\\Payroll Dev\\salary\\salary_calc.cs: files differ\n")
+    clean, sanitizer = capture.sanitize_all({"diff_brief": raw})
+    assert capture.leaks(clean, sanitizer.seen) == []
+    text = clean["diff_brief"]
+    assert "jdoe" not in text.lower() and "C:\\work\\Demo\\" in text
+    folders = [line.split(":", 1)[1].strip().split(";")[0] for line in text.splitlines()[:2]]
+    changes = tfvc.parse_diff_brief(text, *folders)
+    assert [(kind, status) for _, kind, status in changes] == [("folder", "removed"), ("file", "added"),
+                                                              ("file", "modified")]
+    assert [rel.count("/") for rel, _, _ in changes] == [0, 1, 1]
+
+
+def test_capture_diffs_with_versions(tmp_path, monkeypatch):
+    """Without a version tf.exe prints local paths in the diff headers, unlike what DevGraph runs."""
+    seen = []
+    monkeypatch.setattr(tfvc, "run_tf", lambda args, cwd, timeout=60: (seen.append(list(args)), b"")[1])
+    capture.capture(tmp_path.resolve(), None, "$/Demo/Main", "$/Demo/Dev;C5", None, 5)
+    assert ["diff", "$/Demo/Main;T", "$/Demo/Dev;C5", "/recursive", "/format:brief", "/noprompt"] in seen

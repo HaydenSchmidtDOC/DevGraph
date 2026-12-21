@@ -58,9 +58,48 @@ def test_unknown_diff_line_raises(line):
         tfvc.parse_diff_brief(line + "\n", "$/Demo/Main", "$/Demo/Dev")
 
 
+@pytest.mark.parametrize("fixture", ["diff_brief_tf16_issue62.txt", "diff_brief_tf17_issue62.txt"])
+def test_parse_diff_brief_real_server_layout(monkeypatch, fixture):
+    """Issue #62: tf.exe 16.171 names the folders with their `;C<changeset>`
+    (the first issue #62 report: "folder found only under: $/<Project>/<Repo>/Main;C74570"),
+    and 17.14 writes UTF-8 after a byte order mark."""
+    monkeypatch.setattr(tfvc, "_encoding", lambda: "cp1252")  # Windows' ANSI code page, English/German
+    text = tfvc.decode_output((FIXTURES / fixture).read_bytes()).replace("\r\n", "\n")
+    assert tfvc.parse_diff_brief(text, "$/Demo/Main", "$/Demo/Dev") == [
+        ("Documentation", "folder", "removed"), ("tools/Größe.txt", "file", "added"),
+        ("app/store.cs", "file", "modified"),
+    ]
+
+
+@pytest.mark.parametrize("fixture", ["diff_brief_tf16_sections.txt", "diff_brief_tf17_sections.txt"])
+def test_parse_diff_brief_sections_and_local_paths(monkeypatch, fixture):
+    """Issue #62 lab rerun: real tf.exe (16.171 and 17.14 alike) prints a section per
+    subfolder present on both sides, names a one-sided item relative to its section's
+    folder (`staffel.py : [file found only in: $/P/Dev/py/billing;C21]`), and names a
+    changed file by its local path in the workspace (`C:\\...\\Dev\\py\\billing\\tax.py: files differ`)."""
+    monkeypatch.setattr(tfvc, "_encoding", lambda: "cp1252")
+    text = tfvc.decode_output((FIXTURES / fixture).read_bytes()).replace("\r\n", "\n")
+    assert tfvc.parse_diff_brief(text, "$/Demo/Main", "$/Demo/Dev") == [
+        ("Documentation", "folder", "removed"), ("app/export", "folder", "added"), ("src/Legacy.cs", "file", "removed"),
+        ("app/billing/Größe.txt", "file", "added"), ("app/billing/invoice.py", "file", "modified"),
+        ("app/billing/tax.py", "file", "modified"),
+    ]
+
+
+def test_parse_diff_brief_one_sided_item_outside_comparison_raises():
+    text = ("Diff folder   : $/Demo/Main;C2\nagainst folder: $/Demo/Dev;C2\n"
+            "x.py : [file found only in: $/Other/Dev/app;C2]\n")
+    with pytest.raises(tfvc.TfError):
+        tfvc.parse_diff_brief(text, "$/Demo/Main", "$/Demo/Dev")
+
+
 @pytest.mark.parametrize("paths", ["relative", "full"])
-def test_folder_refs_statuses_and_views(tf, tmp_path, paths):
-    tf.diff_paths = paths
+@pytest.mark.parametrize("versions, bom, layout", [
+    (False, False, "flat"), (True, False, "flat"), (True, True, "flat"), (True, False, "sections"),
+    (True, True, "sections"),
+], ids=["inferred", "tf16-versions", "tf17-bom", "tf16-real-sections", "tf17-real-sections"])
+def test_folder_refs_statuses_and_views(tf, tmp_path, paths, versions, bom, layout):
+    tf.diff_paths, tf.diff_versions, tf.diff_bom, tf.diff_layout = paths, versions, bom, layout
     comparison, changes = _compare(tmp_path, "$/Demo/Main", "$/Demo/Dev")
     assert {p: c.status for p, c in changes.items()} == {
         "app/store.py": "modified", "app/extra.py": "added", "legacy.py": "removed",

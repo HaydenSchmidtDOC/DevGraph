@@ -36,6 +36,12 @@ class FakeTf:
         self.cwds: list[Path] = []
         self.fail: str | None = None  # a message every command fails with
         self.diff_paths = "relative"  # how `tf diff /format:brief` prints a path: "relative" or "full"
+        self.diff_versions = False  # echo each folder's `;C<n>` after it, as tf.exe 16.171 does (issue #62)
+        self.diff_bom = False  # a UTF-8 byte order mark first, as tf.exe 17.14 writes (issue #62)
+        # "flat": one header, paths relative to the compared folders (the inferred layout);
+        # "sections": as real tf.exe prints it (issue #62 lab rerun), a section per subfolder on both
+        # sides, one-sided items named relative to their section, changed files by local path.
+        self.diff_layout = "flat"
 
     def install(self, monkeypatch) -> FakeTf:
         monkeypatch.setattr(tfvc, "run_tf", self.run)
@@ -75,7 +81,7 @@ class FakeTf:
             target.write_bytes(max(known)[1])
             return b""
         if command == "diff":
-            return self.render_diff(args).encode()
+            return (b"\xef\xbb\xbf" if self.diff_bom else b"") + self.render_diff(args).encode()
         if command == "dir":
             folder, _, version = args[1].partition(";")
             files = sorted(self.tree(folder, self._version(version)))
@@ -114,7 +120,10 @@ class FakeTf:
         (tests/fixtures/tfvc/diff_brief_inferred.txt)."""
         (base, vb), (head, vh) = ((p.split(";")[0], self._version(p.split(";")[1])) for p in args[1:3])
         left, right = self.tree(base, vb), self.tree(head, vh)
-        lines = [f"Diff folder   : {base}", f"against folder: {head}"]
+        named = {base: args[1], head: args[2]} if self.diff_versions else {base: base, head: head}
+        if self.diff_layout == "sections":
+            return self._render_sections(base, head, left, right, named)
+        lines = [f"Diff folder   : {named[base]}", f"against folder: {named[head]}"]
 
         def shown(rel):
             return f"{base}/{rel}" if self.diff_paths == "full" else rel.replace("/", "\\")
@@ -126,14 +135,50 @@ class FakeTf:
                 if "/" in rel and not any(o.split("/")[0] == top for o in other):
                     if top not in done:
                         done.add(top)
-                        lines.append(f"{top} : [folder found only under: {folder}]")
+                        lines.append(f"{top} : [folder found only under: {named[folder]}]")
                 else:
                     lines.append(f"{rel if self.diff_paths == 'relative' else folder + '/' + rel} : "
-                                 f"[file found only in: {folder}]")
+                                 f"[file found only in: {named[folder]}]")
 
         only(set(left) - set(right), base, right)
         only(set(right) - set(left), head, left)
         lines += [f"{shown(rel)}: files differ" for rel in sorted(set(left) & set(right)) if left[rel] != right[rel]]
+        return "\n".join(lines) + "\n"
+
+
+    @staticmethod
+    def _render_sections(base: str, head: str, left: dict[str, bytes], right: dict[str, bytes],
+                         named: dict[str, str]) -> str:
+        """The layout real tf.exe prints (16.171 and 17.14 alike): a section per folder
+        present on both sides, shallowest first; in each, the one-sided subfolders and
+        files named relative to it, then the files that differ by their local path
+        (the head's, in a workspace mapping `$/` to `C:\\work`)."""
+        def folders(tree):
+            return {rel.rsplit("/", 1)[0] if "/" in rel else "" for rel in tree} | {
+                "/".join(rel.split("/")[:i]) for rel in tree for i in range(1, rel.count("/") + 1)}
+
+        def children(tree, folder):
+            prefix = folder + "/" if folder else ""
+            names = [rel[len(prefix):] for rel in tree if rel.startswith(prefix)]
+            return {n for n in names if "/" not in n}, {n.split("/")[0] for n in names if "/" in n}
+
+        def at(side, folder):
+            path, _, version = named[side].partition(";")
+            return path + (f"/{folder}" if folder else "") + (f";{version}" if version else "")
+
+        lines = []
+        for folder in sorted(folders(left) & folders(right), key=lambda f: (f.count("/") if f else -1, f)):
+            lines += [f"Diff folder   : {at(base, folder)}", f"against folder: {at(head, folder)}", "=" * 67]
+            (lf, ld), (rf, rd) = children(left, folder), children(right, folder)
+            lines += [f"{d} : [folder found only under: {at(base, folder)}]" for d in sorted(ld - rd)]
+            lines += [f"{d} : [folder found only under: {at(head, folder)}]" for d in sorted(rd - ld)]
+            lines += [f"{f} : [file found only in: {at(base, folder)}]" for f in sorted(lf - rf)]
+            lines += [f"{f} : [file found only in: {at(head, folder)}]" for f in sorted(rf - lf)]
+            for name in sorted(lf & rf):
+                rel = f"{folder}/{name}" if folder else name
+                if left[rel] != right[rel]:
+                    lines.append("C:\\work" + f"{head[1:]}/{rel}".replace("/", "\\") + ": files differ")
+            lines.append("")
         return "\n".join(lines) + "\n"
 
 

@@ -1,0 +1,13 @@
+{
+ "tf": "TF.exe",
+ "codepage": "cp1252",
+ "files": [
+  "changeset_captured.txt",
+  "diff_brief_captured.txt",
+  "dir_recursive_captured.txt",
+  "history_brief_captured.txt",
+  "history_detailed_captured.txt",
+  "info_captured.txt",
+  "merges_brief_captured.txt"
+ ]
+}
