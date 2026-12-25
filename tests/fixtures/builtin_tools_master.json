@@ -11,17 +11,14 @@
   "input_schema": {
    "properties": {
     "component_name": {
-     "title": "Component Name",
      "type": "string"
     },
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "repo_id": {
@@ -33,19 +30,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "component_name"
    ],
-   "title": "blame_componentArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "blame_componentDictOutput",
    "type": "object"
   }
  },
@@ -61,11 +55,9 @@
   "input_schema": {
    "properties": {
     "branch_a": {
-     "title": "Branch A",
      "type": "string"
     },
     "branch_b": {
-     "title": "Branch B",
      "type": "string"
     },
     "repo_id": {
@@ -77,20 +69,17 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "branch_a",
     "branch_b"
    ],
-   "title": "compare_branchesArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "compare_branchesDictOutput",
    "type": "object"
   }
  },
@@ -107,7 +96,6 @@
    "properties": {
     "direction": {
      "default": "both",
-     "title": "Direction",
      "type": "string"
     },
     "file": {
@@ -119,8 +107,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "File"
+     "default": null
     },
     "label": {
      "anyOf": [
@@ -131,16 +118,13 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Label"
+     "default": null
     },
     "max_per_type": {
      "default": 10,
-     "title": "Max Per Type",
      "type": "integer"
     },
     "name": {
-     "title": "Name",
      "type": "string"
     },
     "neighbor_labels": {
@@ -155,8 +139,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Neighbor Labels"
+     "default": null
     },
     "owner": {
      "anyOf": [
@@ -167,8 +150,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Owner"
+     "default": null
     },
     "relationship_types": {
      "anyOf": [
@@ -182,8 +164,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Relationship Types"
+     "default": null
     },
     "repo_id": {
      "anyOf": [
@@ -194,19 +175,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "name"
    ],
-   "title": "describe_nodeArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "describe_nodeDictOutput",
    "type": "object"
   }
  },
@@ -223,7 +201,6 @@
    "properties": {
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "repo_id": {
@@ -235,16 +212,13 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
-   "title": "explain_architectureArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "explain_architectureDictOutput",
    "type": "object"
   }
  },
@@ -261,11 +235,9 @@
    "properties": {
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "decision_name": {
-     "title": "Decision Name",
      "type": "string"
     },
     "repo_id": {
@@ -277,19 +249,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "decision_name"
    ],
-   "title": "explain_decisionArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "explain_decisionDictOutput",
    "type": "object"
   }
  },
@@ -301,12 +270,11 @@
    "read_only_hint": true,
    "title": null
   },
-  "description": "Find all callers of a target; returns {count, results, truncated, test_count}, each caller\nwith its name, type, repo_id, file, owner and start_line (a module caller has\nneither) and confidence, most certain first. Calls\nin every language are resolved through the caller's scope, imports and types:\nconfidence \"resolved\" (callee in a file the caller names), \"package\" (in a\nfile the caller's imports reach less exactly, e.g. under an imported package\nor a class file found by suffix) or \"name\" (a method on an untyped receiver,\nmatched by name only). Pass resolved_only to keep only \"resolved\"/\"package\"\ncallers, or scope_to_class to narrow to callers made from within a specific\nclass's own methods. Pass\nmodified_within_commits to restrict to targets touched within the last N\ncommits repo-wide (requires git-history recency staging; entities never staged\nare excluded, not silently included). An unknown target is an error with similar\nnames; a known one nothing calls is count 0. When the name is defined in several\nfiles, pass file (the target's repo-relative path) to pick one; without it each\ncaller adds target_files (the files of the targets it calls, at most 10) and\nambiguous_targets lists the definitions. To pick one class's method, pass owner\n(the classes or functions it is declared in, \"\" at the top level) or name it\n\"A.run\" / \"A::run\". Callers in test code (under tests/, test/, __tests__/,\nsrc/test/, or a test file such as test_*.py, *_test.go, *.spec.ts, *Test.java)\ncome after all others; test_count says how many there are, and\ninclude_tests=false leaves them out. An API route reaches its handler by\nIMPLEMENTS, not a call: routed_by lists the target's endpoints apart, a\n{count, results, truncated} envelope of rows as list_endpoints gives them.",
+  "description": "Find all callers of a target; returns {count, results, truncated, test_count}, each caller\nwith its name, type, repo_id, file, owner and start_line (a module caller has\nneither) and confidence, most certain first. Calls\nin every language are resolved through the caller's scope, imports and types:\nconfidence \"resolved\" (callee in a file the caller names), \"package\" (in a\nfile the caller's imports reach less exactly, e.g. under an imported package\nor a class file found by suffix) or \"name\" (a method on an untyped receiver,\nmatched by name only). Pass resolved_only to keep only \"resolved\"/\"package\"\ncallers, or scope_to_class to narrow to callers made from within a specific\nclass's own methods. Pass\nmodified_within_commits to restrict to targets touched within the last N\ncommits repo-wide (requires git-history recency staging; entities never staged\nare excluded, not silently included). An unknown target is an error with similar\nnames; a known one nothing calls is count 0. When the name is defined in several\nfiles, pass file (the target's repo-relative path) to pick one; without it each\ncaller adds target_files (the files of the targets it calls, at most 10) and\nambiguous_targets lists the definitions. To pick one class's method, pass owner\n(the classes or functions it is declared in, \"\" at the top level) or name it\n\"A.run\" / \"A::run\". Callers in test code (under tests/, test/, __tests__/,\nsrc/test/, or a test file such as test_*.py, *_test.go, *.spec.ts, *Test.java)\ncome after all others; test_count says how many there are, and\ninclude_tests=false leaves them out. An API route reaches its handler by\nIMPLEMENTS, not a call: routed_by lists the target's endpoints apart, a\n{count, results, truncated} envelope of rows as list_endpoints gives them. A\nmethod also lists the callers of the base members it implements or overrides\n(a C# call through an interface reaches the interface's method), up to three\nlevels; a caller found only that way adds through, those members as Owner.name.",
   "input_schema": {
    "properties": {
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "file": {
@@ -318,17 +286,14 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "File"
+     "default": null
     },
     "include_tests": {
      "default": true,
-     "title": "Include Tests",
      "type": "boolean"
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "modified_within_commits": {
@@ -340,8 +305,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Modified Within Commits"
+     "default": null
     },
     "owner": {
      "anyOf": [
@@ -352,8 +316,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Owner"
+     "default": null
     },
     "repo_id": {
      "anyOf": [
@@ -364,12 +327,10 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     },
     "resolved_only": {
      "default": false,
-     "title": "Resolved Only",
      "type": "boolean"
     },
     "scope_to_class": {
@@ -381,23 +342,19 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Scope To Class"
+     "default": null
     },
     "target_name": {
-     "title": "Target Name",
      "type": "string"
     }
    },
    "required": [
     "target_name"
    ],
-   "title": "find_callersArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "find_callersDictOutput",
    "type": "object"
   }
  },
@@ -414,12 +371,10 @@
    "properties": {
     "max_results": {
      "default": 10,
-     "title": "Max Results",
      "type": "integer"
     },
     "members_per_community": {
      "default": 5,
-     "title": "Members Per Community",
      "type": "integer"
     },
     "repo_id": {
@@ -431,16 +386,13 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
-   "title": "find_communitiesArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "find_communitiesDictOutput",
    "type": "object"
   }
  },
@@ -457,22 +409,18 @@
    "properties": {
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "max_length": {
      "default": 5,
-     "title": "Max Length",
      "type": "integer"
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "relationship": {
      "default": "IMPORTS",
-     "title": "Relationship",
      "type": "string"
     },
     "repo_id": {
@@ -484,16 +432,13 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
-   "title": "find_dependency_cyclesArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "find_dependency_cyclesDictOutput",
    "type": "object"
   }
  },
@@ -510,12 +455,10 @@
    "properties": {
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "direction": {
      "default": "mentioned_by",
-     "title": "Direction",
      "type": "string"
     },
     "label": {
@@ -527,16 +470,13 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Label"
+     "default": null
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "name": {
-     "title": "Name",
      "type": "string"
     },
     "repo_id": {
@@ -548,19 +488,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "name"
    ],
-   "title": "find_mentionsArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "find_mentionsDictOutput",
    "type": "object"
   }
  },
@@ -576,12 +513,10 @@
   "input_schema": {
    "properties": {
     "component_name": {
-     "title": "Component Name",
      "type": "string"
     },
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "file": {
@@ -593,17 +528,14 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "File"
+     "default": null
     },
     "include_tests": {
      "default": true,
-     "title": "Include Tests",
      "type": "boolean"
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "owner": {
@@ -615,8 +547,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Owner"
+     "default": null
     },
     "repo_id": {
      "anyOf": [
@@ -627,19 +558,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "component_name"
    ],
-   "title": "find_related_filesArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "find_related_filesDictOutput",
    "type": "object"
   }
  },
@@ -655,17 +583,14 @@
   "input_schema": {
    "properties": {
     "component_name": {
-     "title": "Component Name",
      "type": "string"
     },
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "repo_id": {
@@ -677,19 +602,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "component_name"
    ],
-   "title": "find_related_prsArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "find_related_prsDictOutput",
    "type": "object"
   }
  },
@@ -705,17 +627,14 @@
   "input_schema": {
    "properties": {
     "component_name": {
-     "title": "Component Name",
      "type": "string"
     },
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "repo_id": {
@@ -727,19 +646,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "component_name"
    ],
-   "title": "find_requirements_forArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "find_requirements_forDictOutput",
    "type": "object"
   }
  },
@@ -756,7 +672,6 @@
    "properties": {
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "repo_id": {
@@ -768,23 +683,19 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     },
     "service_name": {
-     "title": "Service Name",
      "type": "string"
     }
    },
    "required": [
     "service_name"
    ],
-   "title": "get_service_dependenciesArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "get_service_dependenciesDictOutput",
    "type": "object"
   }
  },
@@ -800,12 +711,10 @@
   "input_schema": {
    "properties": {
     "component_name": {
-     "title": "Component Name",
      "type": "string"
     },
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "file": {
@@ -817,8 +726,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "File"
+     "default": null
     },
     "owner": {
      "anyOf": [
@@ -829,8 +737,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Owner"
+     "default": null
     },
     "repo_id": {
      "anyOf": [
@@ -841,19 +748,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "component_name"
    ],
-   "title": "get_sourceArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "get_sourceDictOutput",
    "type": "object"
   }
  },
@@ -870,12 +774,10 @@
    "properties": {
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "max_results": {
      "default": 10,
-     "title": "Max Results",
      "type": "integer"
     },
     "repo_id": {
@@ -887,16 +789,13 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
-   "title": "god_nodesArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "god_nodesDictOutput",
    "type": "object"
   }
  },
@@ -908,16 +807,14 @@
    "read_only_hint": true,
    "title": null
   },
-  "description": "Analyze component impact: direct dependents (one CALLS/USES/DEPENDS_ON hop) and\ntransitive ones (two to four hops; further ones are not followed), each {name, type,\nfile, owner} (owner left out and file null when it has none), wrapped in {count,\nresults, truncated} envelopes. Pass owner, or name a method \"A.run\", to pick one\nclass's method. An unknown component is an\nerror with similar names. When the name is defined in several files, pass file\n(repo-relative path) to pick one; without it ambiguous_targets lists them, and for\nup to five files each is traced apart (every dependent adds target_files, the\ntargets it depends on, and risk_level is the riskiest one's); past five, their\ndependents are listed together, with a notice. Another same-named definition\ncan itself appear as a dependent. Dependents in test code come after all others in\neach list, which adds test_count; include_tests=false leaves them out.\nendpoints lists the API routes whose handler is the component or a dependent\n(rows as list_endpoints gives them, in an envelope); they are not dependents,\nso risk_level, from the direct dependents, leaves them out.",
+  "description": "Analyze component impact: direct dependents (one hop: what calls, uses or\ndepends on it, a class extending or implementing it, a file naming it, a method\nimplementing or overriding it, or a caller of a base member it implements) and\ntransitive ones (two to four hops; further ones are not followed), each {name, type,\nfile, owner} (owner left out and file null when it has none), wrapped in {count,\nresults, truncated} envelopes. Pass owner, or name a method \"A.run\", to pick one\nclass's method. An unknown component is an\nerror with similar names. When the name is defined in several files, pass file\n(repo-relative path) to pick one; without it ambiguous_targets lists them, and for\nup to five files each is traced apart (every dependent adds target_files, the\ntargets it depends on, and risk_level is the riskiest one's); past five, their\ndependents are listed together, with a notice. Another same-named definition\ncan itself appear as a dependent. Dependents in test code come after all others in\neach list, which adds test_count; include_tests=false leaves them out.\nendpoints lists the API routes whose handler is the component or a dependent\n(rows as list_endpoints gives them, in an envelope); they are not dependents,\nso risk_level, from the direct dependents, leaves them out.",
   "input_schema": {
    "properties": {
     "component_name": {
-     "title": "Component Name",
      "type": "string"
     },
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "file": {
@@ -929,17 +826,14 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "File"
+     "default": null
     },
     "include_tests": {
      "default": true,
-     "title": "Include Tests",
      "type": "boolean"
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "owner": {
@@ -951,8 +845,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Owner"
+     "default": null
     },
     "repo_id": {
      "anyOf": [
@@ -963,19 +856,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "component_name"
    ],
-   "title": "impact_analysisArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "impact_analysisDictOutput",
    "type": "object"
   }
  },
@@ -987,25 +877,21 @@
    "read_only_hint": true,
    "title": null
   },
-  "description": "What a change between two local git refs could break. Compares head_ref with\nits merge base with base_ref, like `git diff base_ref...head_ref` (what a pull\nrequest shows), as compare_branches does, and lists the functions and classes\nadded, changed and removed (added_symbols, changed_symbols, removed_symbols).\nDependents of the changed and removed ones are traced, direct (one\nCALLS/USES/DEPENDS_ON hop) and transitive (two to four hops); added ones have no\ndependents yet. A changed code file whose symbols weren't diffed (past the\n200-file cap, unreadable, or renamed) counts every indexed symbol in it, with a\nnotice; a changed symbol the index doesn't have is named in a notice. Never fetches; same ref rules and caps as\ncompare_branches. Dependents come from the last index of the working tree and are\nwrapped in {count, results, truncated} envelopes; endpoints lists the API routes\nwhose handler is a changed symbol or a dependent, as impact_analysis does.",
+  "description": "What a change between two local git refs could break. Compares head_ref with\nits merge base with base_ref, like `git diff base_ref...head_ref` (what a pull\nrequest shows), as compare_branches does, and lists the functions and classes\nadded, changed and removed (added_symbols, changed_symbols, removed_symbols).\nDependents of the changed and removed ones are traced, direct (one hop, as\nimpact_analysis counts it) and transitive (two to four hops); added ones have no\ndependents yet. A changed code file whose symbols weren't diffed (past the\n200-file cap, unreadable, or renamed) counts every indexed symbol in it, with a\nnotice; a changed symbol the index doesn't have is named in a notice. Never fetches; same ref rules and caps as\ncompare_branches. Dependents come from the last index of the working tree and are\nwrapped in {count, results, truncated} envelopes; endpoints lists the API routes\nwhose handler is a changed symbol or a dependent, as impact_analysis does.",
   "input_schema": {
    "properties": {
     "base_ref": {
-     "title": "Base Ref",
      "type": "string"
     },
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "head_ref": {
-     "title": "Head Ref",
      "type": "string"
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "repo_id": {
@@ -1017,20 +903,17 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "base_ref",
     "head_ref"
    ],
-   "title": "impact_analysis_for_diffArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "impact_analysis_for_diffDictOutput",
    "type": "object"
   }
  },
@@ -1046,17 +929,14 @@
   "input_schema": {
    "properties": {
     "component_name": {
-     "title": "Component Name",
      "type": "string"
     },
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "repo_id": {
@@ -1068,19 +948,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "component_name"
    ],
-   "title": "issue_history_forArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "issue_history_forDictOutput",
    "type": "object"
   }
  },
@@ -1097,12 +974,10 @@
    "properties": {
     "max_results": {
      "default": 10,
-     "title": "Max Results",
      "type": "integer"
     },
     "metric": {
      "default": "pagerank",
-     "title": "Metric",
      "type": "string"
     },
     "repo_id": {
@@ -1114,16 +989,13 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
-   "title": "key_nodesArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "key_nodesDictOutput",
    "type": "object"
   }
  },
@@ -1140,7 +1012,6 @@
    "properties": {
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "framework": {
@@ -1152,12 +1023,10 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Framework"
+     "default": null
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "method": {
@@ -1169,8 +1038,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Method"
+     "default": null
     },
     "path_prefix": {
      "anyOf": [
@@ -1181,8 +1049,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Path Prefix"
+     "default": null
     },
     "repo_id": {
      "anyOf": [
@@ -1193,8 +1060,7 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     },
     "service": {
      "anyOf": [
@@ -1205,16 +1071,13 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Service"
+     "default": null
     }
    },
-   "title": "list_endpointsArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "list_endpointsDictOutput",
    "type": "object"
   }
  },
@@ -1231,7 +1094,6 @@
    "properties": {
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "entity_type": {
@@ -1243,12 +1105,10 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Entity Type"
+     "default": null
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "repo_id": {
@@ -1260,23 +1120,19 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     },
     "within_commits": {
-     "title": "Within Commits",
      "type": "integer"
     }
    },
    "required": [
     "within_commits"
    ],
-   "title": "list_recent_changesArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "list_recent_changesDictOutput",
    "type": "object"
   }
  },
@@ -1293,12 +1149,10 @@
    "properties": {
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "repo_id": {
@@ -1310,16 +1164,13 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
-   "title": "list_servicesArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "list_servicesDictOutput",
    "type": "object"
   }
  },
@@ -1344,18 +1195,15 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Parameters"
+     "default": null
     },
     "query": {
-     "title": "Query",
      "type": "string"
     }
    },
    "required": [
     "query"
    ],
-   "title": "run_cypherArguments",
    "type": "object"
   },
   "output_schema": {
@@ -1365,14 +1213,12 @@
       "additionalProperties": true,
       "type": "object"
      },
-     "title": "Result",
      "type": "array"
     }
    },
    "required": [
     "result"
    ],
-   "title": "run_cypherOutput",
    "type": "object"
   }
  },
@@ -1389,12 +1235,10 @@
    "properties": {
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "max_results": {
      "default": 15,
-     "title": "Max Results",
      "type": "integer"
     },
     "modified_within_commits": {
@@ -1406,11 +1250,9 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Modified Within Commits"
+     "default": null
     },
     "query": {
-     "title": "Query",
      "type": "string"
     },
     "repo_id": {
@@ -1422,19 +1264,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "query"
    ],
-   "title": "search_componentArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "search_componentDictOutput",
    "type": "object"
   }
  },
@@ -1458,16 +1297,13 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
-   "title": "summarise_repositoryArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "summarise_repositoryDictOutput",
    "type": "object"
   }
  },
@@ -1483,12 +1319,10 @@
   "input_schema": {
    "properties": {
     "component_name": {
-     "title": "Component Name",
      "type": "string"
     },
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "repo_id": {
@@ -1500,19 +1334,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     }
    },
    "required": [
     "component_name"
    ],
-   "title": "trace_design_rationaleArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "trace_design_rationaleDictOutput",
    "type": "object"
   }
  },
@@ -1529,7 +1360,6 @@
    "properties": {
     "cross_repo": {
      "default": false,
-     "title": "Cross Repo",
      "type": "boolean"
     },
     "repo_id": {
@@ -1541,23 +1371,19 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Repo Id"
+     "default": null
     },
     "start_endpoint": {
-     "title": "Start Endpoint",
      "type": "string"
     }
    },
    "required": [
     "start_endpoint"
    ],
-   "title": "trace_request_flowArguments",
    "type": "object"
   },
   "output_schema": {
    "additionalProperties": true,
-   "title": "trace_request_flowDictOutput",
    "type": "object"
   }
  }

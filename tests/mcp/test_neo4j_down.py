@@ -254,6 +254,15 @@ def test_a_refused_login_is_the_friendly_error_in_every_tool(tmp_path, monkeypat
         pytest.skip(f"Neo4j not available: {e}")
     finally:
         probe.close()
+    stranger = GraphEngine(live, "zz-no-such-user", "devgraph-local-dev")
+    try:
+        stranger.verify_connectivity()
+    except Exception:
+        pass  # refused, as this test needs
+    else:
+        pytest.skip("the local database has authentication turned off, so it refuses no login")
+    finally:
+        stranger.close()
     settings = Settings(registry_db_path=tmp_path / "r.sqlite3", neo4j_uri=live, neo4j_user="zz-no-such-user")
     monkeypatch.setattr(mcp_server, "get_settings", lambda: settings)
     record = _Repo("zz-wrong-login", tmp_path)

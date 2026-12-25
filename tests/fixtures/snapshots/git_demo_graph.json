@@ -2012,7 +2012,7 @@
    "props": {
     "extractor": "builtin:registry",
     "history_format": 2,
-    "index_format": 22,
+    "index_format": 23,
     "name": "demo",
     "resolver_config": "{\"csharp\": {\"fingerprint\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"inputs\": []}, \"go\": {\"fingerprint\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"inputs\": []}, \"python\": {\"fingerprint\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"inputs\": []}, \"rust\": {\"fingerprint\": \"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\", \"inputs\": []}, \"ts\": {\"fingerprint\": \"fdfa6e745d11ac50bce2e55c75bfcb1722c1b909ca69c71fd1b15e89c2b8545c\", \"inputs\": [\"web/tsconfig.app.json\", \"web/tsconfig.json\", \"web/tsconfig.node.json\"]}}",
     "scan_docs_path": "",

@@ -800,7 +800,10 @@ def build_server(
         come after all others; test_count says how many there are, and
         include_tests=false leaves them out. An API route reaches its handler by
         IMPLEMENTS, not a call: routed_by lists the target's endpoints apart, a
-        {count, results, truncated} envelope of rows as list_endpoints gives them."""
+        {count, results, truncated} envelope of rows as list_endpoints gives them. A
+        method also lists the callers of the base members it implements or overrides
+        (a C# call through an interface reaches the interface's method), up to three
+        levels; a caller found only that way adds through, those members as Owner.name."""
         return devgraph_tools.find_callers(
             engine, repo_id, target_name, cross_repo, max_results, scope_to_class, modified_within_commits,
             resolved_only, file, declared(repo_id, cross_repo), owner, include_tests,
@@ -849,7 +852,9 @@ def build_server(
         repo_id: str, component_name: str, cross_repo: bool = False, max_results: int = 15, file: str | None = None,
         owner: str | None = None, include_tests: bool = True,
     ) -> dict[str, Any]:
-        """Analyze component impact: direct dependents (one CALLS/USES/DEPENDS_ON hop) and
+        """Analyze component impact: direct dependents (one hop: what calls, uses or
+        depends on it, a class extending or implementing it, a file naming it, a method
+        implementing or overriding it, or a caller of a base member it implements) and
         transitive ones (two to four hops; further ones are not followed), each {name, type,
         file, owner} (owner left out and file null when it has none), wrapped in {count,
         results, truncated} envelopes. Pass owner, or name a method "A.run", to pick one
@@ -881,8 +886,8 @@ def build_server(
         its merge base with base_ref, like `git diff base_ref...head_ref` (what a pull
         request shows), as compare_branches does, and lists the functions and classes
         added, changed and removed (added_symbols, changed_symbols, removed_symbols).
-        Dependents of the changed and removed ones are traced, direct (one
-        CALLS/USES/DEPENDS_ON hop) and transitive (two to four hops); added ones have no
+        Dependents of the changed and removed ones are traced, direct (one hop, as
+        impact_analysis counts it) and transitive (two to four hops); added ones have no
         dependents yet. A changed code file whose symbols weren't diffed (past the
         200-file cap, unreadable, or renamed) counts every indexed symbol in it, with a
         notice; a changed symbol the index doesn't have is named in a notice. Never fetches; same ref rules and caps as
