@@ -312,9 +312,12 @@ def _provider_specs(repo_root: Path) -> tuple[bool, filesystem.FilesystemSpec | 
 #: (`scan_options_pending`), its mentions Documents deleted with mentions
 #: off and its docs notes with no docs path; docs notes and front matter
 #: read after a UTF-8 byte-order mark; and a docs note's `links` naming a
-#: Service as well as a Module.
+#: Service as well as a Module; 23: C# interfaces as Class nodes with their
+#: methods, and each C# class's method IMPLEMENTS the base members it
+#: implements or overrides (csharp/extractor.py `_implemented`), so a call
+#: through an interface reaches the implementations.
 #: An index stamped lower, or not at all, is rescanned automatically.
-INDEX_FORMAT = 22
+INDEX_FORMAT = 23
 
 
 def index_outdated(engine: GraphEngine, repo_id: str) -> bool:

@@ -145,6 +145,13 @@ IMPACT_MAX_SPLIT = 5
 #: dependent further away than this says little about a change's impact.
 IMPACT_MAX_DEPTH = 4
 
+#: How many IMPLEMENTS hops between methods `find_callers` and
+#: `impact_analysis` follow from a method to the base members it implements
+#: or overrides (a C# class's method, an interface's or base class's), whose
+#: callers reach it by dispatch: a class's override of a base class's
+#: implementation of an interface's member is two.
+BASE_MEMBER_MAX_DEPTH = 3
+
 
 #: Cypher binding an Endpoint `e`'s `handlers` (the Functions, and a Django
 #: class-based view's Class, it IMPLEMENTS) and `services` (the compose
@@ -190,10 +197,25 @@ CALL (shown) {{
 """
 
 
+#: Cypher returning `d`, each node that depends on the node `m`: one with a
+#: CALLS, USES, DEPENDS_ON or EXTENDS edge into it (a subclass, or a class
+#: implementing an interface, depends on its base); a file that IMPORTS it,
+#: when it is a symbol rather than a Module (a C#, Java or Kotlin file that
+#: names a class); a method that IMPLEMENTS it (an implementation or
+#: override of a base member, which changes with it); and, for a method, the
+#: callers of the base members it implements or overrides, which reach it by
+#: dispatch (`BASE_MEMBER_MAX_DEPTH`). An Endpoint's IMPLEMENTS of its
+#: handler is no dependency: endpoints are listed apart.
+_DEPENDENTS_OF_M = f"""MATCH (d)-[:CALLS|USES|DEPENDS_ON|EXTENDS]->(m) RETURN d
+  UNION MATCH (d)-[:IMPORTS]->(m) WHERE NOT m:Module RETURN d
+  UNION MATCH (d:Function)-[:IMPLEMENTS]->(m) RETURN d
+  UNION MATCH (m)-[:IMPLEMENTS*1..{BASE_MEMBER_MAX_DEPTH}]->(:Function)<-[:CALLS]-(d) WHERE m:Function RETURN d"""
+
+
 def _impact_expansion(cross_repo: bool, with_ids: bool = False) -> str:
     """Cypher continuing from `WITH collect(n) AS l0` (the changed nodes): one
-    CALL per hop collecting the distinct nodes with a CALLS/USES/DEPENDS_ON edge
-    into the previous hop's nodes, never one seen at an earlier hop, then
+    CALL per hop collecting the distinct nodes that depend on the previous
+    hop's nodes (`_DEPENDENTS_OF_M`), never one seen at an earlier hop, then
     returning `direct_dependents` (hop 1), `transitive_dependents` (hops 2 to
     `IMPACT_MAX_DEPTH`), `direct_count`, `matched` (the changed nodes' {name, file, owner})
     and `endpoint_nodes`: the Endpoints that IMPLEMENTS a changed node or a
@@ -212,7 +234,8 @@ def _impact_expansion(cross_repo: bool, with_ids: bool = False) -> str:
         seen = [f"l{k}" for k in range(hop)]
         parts.append(
             f"CALL ({', '.join(seen)}) {{ UNWIND l{hop - 1} AS m "
-            f"MATCH (d)-[:CALLS|USES|DEPENDS_ON]->(m) WHERE true {scope} "
+            f"CALL (m) {{ {_DEPENDENTS_OF_M} }} "
+            f"WITH d WHERE true {scope} "
             f"AND {' AND '.join(f'NOT d IN {s}' for s in seen)} "
             f"RETURN collect(DISTINCT d) AS l{hop} }}"
         )
@@ -1804,7 +1827,11 @@ def find_callers(
         `routed_by` is a {count, results, truncated} envelope of the Endpoints
         that IMPLEMENTS the target (a route is no caller), each as
         list_endpoints lists it, ordered by name, with `target_files` as a
-        caller row has them.
+        caller row has them. A method's callers include those of the base
+        members it IMPLEMENTS, up to `BASE_MEMBER_MAX_DEPTH` hops (a C#
+        class's method, the interface method a call through the interface
+        links): such a caller, when it calls none of the targets itself,
+        adds `through`, those base members as `Owner.name`.
 
     Raises:
         ToolError: no node has that name, or none in `file`.
@@ -1822,27 +1849,38 @@ def find_callers(
     class_filter = "AND rel.caller_class = $scope_to_class" if scope_to_class else ""
     recency_filter = "AND target.last_modified_at >= $cutoff" if cutoff is not None else ""
     resolved_filter = "AND rel.confidence IN ['resolved', 'package']" if resolved_only else ""
+    # A method's callers include those of the base members it implements or
+    # overrides (a C# interface's method), which reach it by dispatch: `via`
+    # is that base member, null for a call of the target itself.
     callers = f"""
     {_named_nodes(labels, "target_name", cross_repo, "target")}
-    MATCH (caller)-[rel:CALLS]->(target)
-    WHERE true
-    {class_filter}
-    {recency_filter}
-    {resolved_filter}
-    AND ($file IS NULL OR target.file = $file)
+    WITH target WHERE ($file IS NULL OR target.file = $file)
     AND {_OWNER_MATCH.replace("n.", "target.")}
+    {recency_filter}
+    CALL (target) {{
+      MATCH (caller)-[rel:CALLS]->(target) RETURN caller, rel, null AS via
+      UNION
+      MATCH (target)-[:IMPLEMENTS*1..{BASE_MEMBER_MAX_DEPTH}]->(base:Function)<-[rel:CALLS]-(caller)
+      WHERE target:Function RETURN caller, rel, base AS via
+    }}
+    WITH * WHERE true
+    {class_filter}
+    {resolved_filter}
     """
     is_test = "coalesce(caller.file, caller.source_file, '') =~ $test_path"
+    base_name = "CASE WHEN coalesce(via.owner, '') = '' THEN via.name ELSE via.owner + '.' + via.name END"
     cypher = f"""
     {callers}
     WITH caller, min(CASE rel.confidence WHEN 'resolved' THEN 0 WHEN 'package' THEN 1 WHEN 'name' THEN 3
-                     ELSE 2 END) AS rank{target_files}
+                     ELSE 2 END) AS rank, max(CASE WHEN via IS NULL THEN 1 ELSE 0 END) AS direct,
+         collect(DISTINCT {base_name}) AS bases{target_files}
     WITH *, {is_test} AS is_test
     WHERE $include_tests OR NOT is_test
     RETURN caller.name as name, labels(caller) as type, caller.repo_id as repo_id,
            coalesce(caller.file, caller.source_file) as file,
            {_OWNER_OF.format(v="caller")} as owner, caller.start_line as start_line,
-           CASE rank WHEN 0 THEN 'resolved' WHEN 1 THEN 'package' WHEN 3 THEN 'name' END as confidence{target_files and ", target_files"}
+           CASE rank WHEN 0 THEN 'resolved' WHEN 1 THEN 'package' WHEN 3 THEN 'name' END as confidence,
+           CASE WHEN direct = 0 THEN bases END as through{target_files and ", target_files"}
     ORDER BY is_test, rank, name, file
     LIMIT {LIST_ROW_LIMIT + 1}
     """
@@ -1873,7 +1911,8 @@ def find_callers(
     """
     routed_by = next(iter(_query(engine, routes, {**params, "max_results": max_results})), None)
     results, more = _list_query(engine, cypher, params)
-    results = [_located(row) for row in results]
+    # `through` only on a caller that reaches the target by its base members alone.
+    results = [_located({k: v for k, v in row.items() if k != "through" or v is not None}) for row in results]
     if ambiguous:
         results = [_with_target_files(row, row["target_files"]) for row in results]
     envelope = _capped_envelope(results, more, max_results)
@@ -2168,7 +2207,11 @@ def impact_analysis(
 
     Every CALLS edge counts as a dependency whatever its `confidence` (see
     find_callers), so a Python method called on an untyped receiver keeps
-    its by-name dependents: impact errs toward listing too much.
+    its by-name dependents: impact errs toward listing too much. Besides
+    callers, a subclass (EXTENDS), a file naming a class (IMPORTS of a
+    symbol, not of a Module), a method implementing or overriding a member
+    (IMPLEMENTS) and the callers of the base members a method implements
+    are dependents (`_DEPENDENTS_OF_M`).
 
     Args:
         engine: GraphEngine instance

@@ -900,3 +900,83 @@ def test_global_qualified_calls_and_block_usings_stay_absolute():
     keys = _call_keys(source, "Run", "Trim")
     assert "Tools.Text:Formatting" in keys and "Shop.Tools.Text:Formatting" not in keys
     assert {"Models:Formatting", "Shop.Models:Formatting"} <= keys  # a plain block using is relative too
+
+
+def implemented(source, file_path, method, candidates):
+    """{candidate path: confidence} the IMPLEMENTS rows of `method` link."""
+    rows = [r for r in _rows(source, file_path, "IMPLEMENTS") if r.from_name == method]
+    pins = {r.to_file: r.properties["confidence"] for r in rows}
+    found = {}
+    for path, keys in candidates.items():
+        pin = best_pin(pins, path, file_path, keys)
+        if pin is not None:
+            found[path] = pins[pin]
+    return found
+
+
+def test_an_interface_is_a_class_with_its_methods():
+    source = """
+        namespace Harbor.Contracts;
+
+        public interface IBerthStore : IStore
+        {
+            Berth Find(int id);
+            void Touch() => Log();
+        }
+    """
+    result = extract_csharp_file(textwrap.dedent(source), "src/IBerthStore.cs", "repo")
+    nodes = {(n.label, n.name, n.properties.get("owner")): n.properties.get("mkeys") for n in result.nodes}
+    assert nodes[("Class", "IBerthStore", "")] == ["Harbor.Contracts:IBerthStore"]
+    assert nodes[("Function", "Find", "IBerthStore")] == ["Harbor.Contracts:IBerthStore"]
+    assert ("Function", "Touch", "IBerthStore") in nodes
+    assert {r.to_name for r in result.relationships if r.rel_type == "EXTENDS"} == {"IStore"}
+    # A default method's calls are its own; an interface's methods implement nothing.
+    assert [r.to_name for r in result.relationships if r.rel_type == "CALLS" and r.from_name == "Touch"] == ["Log"]
+    assert not [r for r in result.relationships if r.rel_type == "IMPLEMENTS"]
+
+
+def test_a_class_method_implements_its_bases_members():
+    source = """
+        using Harbor.Contracts;
+
+        namespace Harbor.Data;
+
+        public class BerthStore : StoreBase, IBerthStore, IDisposable
+        {
+            public Berth Find(int id) => null;
+            void IBerthStore.Save(Berth berth) { }
+            private void Tidy() { }
+            public static BerthStore Create() => new BerthStore();
+            public BerthStore() { }
+            public override string ToString() => "";
+        }
+    """
+    candidates = {
+        "src/Contracts/IBerthStore.cs": ("Harbor.Contracts:IBerthStore",),
+        "src/Data/StoreBase.cs": ("Harbor.Data:StoreBase",),
+        "src/Other/IBerthStore.cs": ("Other:IBerthStore",),
+    }
+    both = {"src/Contracts/IBerthStore.cs": "package", "src/Data/StoreBase.cs": "package"}
+    assert implemented(source, "src/Data/BerthStore.cs", "Find", candidates) == both
+    # An explicit implementation: that interface's member only.
+    assert implemented(source, "src/Data/BerthStore.cs", "Save", candidates) == {
+        "src/Contracts/IBerthStore.cs": "package",
+    }
+    # A private or static method, or a constructor, implements nothing.
+    for method in ("Tidy", "Create", "BerthStore"):
+        assert implemented(source, "src/Data/BerthStore.cs", method, candidates) == {}
+    # A library base (IDisposable, object) adds nothing.
+    assert implemented(source, "src/Data/BerthStore.cs", "ToString", candidates) == both
+
+
+def test_an_override_of_a_base_in_the_file_implements_that_member():
+    source = """
+        namespace Harbor.Data;
+
+        public abstract class StoreBase { public abstract void Load(); }
+        public class CachedStore : StoreBase { public override void Load() { } }
+    """
+    rows = _rows(source, "src/Data/Stores.cs", "IMPLEMENTS")
+    assert [(r.from_owner, r.from_name, r.to_file, r.to_owner, r.properties["confidence"]) for r in rows] == [
+        ("CachedStore", "Load", "src/Data/Stores.cs", "StoreBase", "resolved"),
+    ]

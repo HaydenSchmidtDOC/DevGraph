@@ -3,13 +3,23 @@
 Mirrors `devgraph/indexer/python/extractor.py`'s shape (Implementation Plan
 #8, row 2): parses a C# file and extracts:
   - Module (the file itself)
-  - Class nodes for `class`/`record`/`struct` declarations, with base
-    classes AND implemented interfaces both emitted as EXTENDS (the C#
-    grammar's `base_list` doesn't distinguish a base class from an
+  - Class nodes for `class`/`record`/`struct`/`interface` declarations,
+    with base classes AND implemented interfaces both emitted as EXTENDS
+    (the C# grammar's `base_list` doesn't distinguish a base class from an
     implemented interface, so — like Python's CALLS name-based over-linking
-    — this over-links rather than under-links; a guessed EXTENDS target that
-    turns out to be an interface simply never gets more than a name/no
-    inheritance-depth semantics attached to it).
+    — this over-links rather than under-links). An interface's methods are
+    Functions owned by it, like a class's.
+  - IMPLEMENTS from a class's (or struct's, record's) method to the base
+    members it implements or overrides (`_implemented`): an explicit
+    implementation's (`int IRepo.Get()`) to that interface's method, any
+    other non-static, non-private method to the same-named method of its
+    bases, found as a `base.M()` call is (an in-file base's member, another
+    file's base by its keys; a library base's none). A call through an
+    interface (`IRepo repo; repo.Get()`) links the interface's method, and
+    find_callers and impact_analysis follow IMPLEMENTS to the
+    implementations. A method implementing a member its base inherits from
+    a further base (one its base doesn't declare) links nothing, and
+    overloads share one node, as everywhere.
   - Function nodes for methods AND constructors (C# doesn't have free
     functions the way Python does; "Function" here means any method-shaped
     member — a constructor's own `name` field is literally the class name,
@@ -77,14 +87,8 @@ Mirrors `devgraph/indexer/python/extractor.py`'s shape (Implementation Plan
     nodes of those projects or of none (common.visible_to).
 
 Known scope cuts (documented, not silently dropped):
-  - `interface` declarations are not emitted as Class nodes (brief allows
-    skipping when "implementing interfaces" isn't easy to do precisely;
-    tree-sitter-c-sharp's `base_list` doesn't distinguish interfaces from
-    base classes at all, so doing it "properly" would need semantic type
-    info this extractor doesn't have). Interface names still appear as
-    EXTENDS targets from an implementing class's base_list — they just never
-    resolve to a real Class node, which is the same non-materializing-guess
-    behavior IMPORTS targets get.
+  - An interface's properties, indexers and events are not Functions (nor
+    are a class's), so a call of one through the interface links nothing.
   - A method's local functions (`local_function_statement`) and lambda
     bodies are not extracted as their own Function nodes and are not
     treated as CALLS scope boundaries — calls inside a lambda are
@@ -1419,7 +1423,7 @@ def extract_csharp_file(
             elif node.type in _METHOD_LIKE:
                 _visit_method(node, children, idx, parent_name, parent_label, classes)
             elif node.type == "interface_declaration":
-                continue  # scope cut — see module docstring
+                _visit_class(node, children, idx, parent_name, parent_label, classes)
             elif node.type == "global_statement" and parent_label == "Module" and (
                 node.named_children and node.named_children[0].type == "local_function_statement"
             ):
@@ -1558,6 +1562,17 @@ def extract_csharp_file(
             )
         )
 
+        declaring = node.parent.parent if node.parent is not None else None
+        if (node.type == "method_declaration" and classes and declaring is not None
+                and declaring.type in _CLASS_LIKE):
+            # The base members this method implements or overrides.
+            target = _implemented(node, func_name, classes)
+            if target:
+                result.relationships.extend(call_rows(
+                    "Function", func_name, func_name, set(target.pins()), False, None, file_path, repo_id,
+                    rel_type="IMPLEMENTS", caller_owner=owner,
+                ))
+
         body = node.child_by_field_name("body")  # block or arrow_expression_clause; None for abstract/interface
         if body is not None:
             variables = {}
@@ -1566,6 +1581,26 @@ def extract_csharp_file(
                 if param.type == "parameter" and name is not None:
                     variables[_text(name, source_bytes)] = _declared_type(param.child_by_field_name("type"), source_bytes)
             _record_calls(body, "Function", func_name, classes, variables)
+
+    def _implemented(node: Node, name: str, classes: list[str]) -> _Target:
+        """Where the base members a class's method `name` implements or
+        overrides are: an explicit implementation's (`int IRepo.Get()`)
+        interface's `name`; else, unless the method is static or private,
+        the class's bases' (`class_target` from the bases: an in-file base's
+        member, another file's base by its keys). Nothing for a library
+        base."""
+        modifiers = {_text(c, source_bytes) for c in node.children if c.type == "modifier"}
+        explicit = next((c for c in node.children if c.type == "explicit_interface_specifier"), None)
+        if explicit is None:
+            if modifiers & {"static", "private"}:
+                return _Target()
+            return resolver.class_target(classes[0], name, own=False)
+        written = _declared_type(next(iter(explicit.named_children), None), source_bytes)
+        if written is None:
+            return _Target()
+        if not written.qualifier and written.name in resolver.classes:
+            return resolver.class_target(written.name, name)
+        return resolver.type_target(written, name, resolver.scope(node), classes, False) or _Target()
 
     visit_block(root, None, "Module", [])
     result.relationships += sites.rows(file_path, repo_id)
@@ -1601,10 +1636,12 @@ def extract_csharp_file(
             each.properties["proj"] = proj
     if project is not None:
         visible = sorted({proj, *(_project_key(each) for each in project.references)})
-        # CALLS and IMPORTS only, the edges a node's changed `proj` retracts
-        # (graph/engine.py MATCH_KEY_EDGE_TYPES); a route's IMPLEMENTS is not limited.
+        # CALLS, IMPORTS and a method's IMPLEMENTS only, the edges a node's
+        # changed `proj` retracts (graph/engine.py MATCH_KEY_EDGE_TYPES); a
+        # route's IMPLEMENTS is not limited.
         for rel in result.relationships:
-            if (rel.rel_type in ("CALLS", "IMPORTS") and rel.to_file is not None
+            if ((rel.rel_type in ("CALLS", "IMPORTS") or (rel.rel_type, rel.from_label) == ("IMPLEMENTS", "Function"))
+                    and rel.to_file is not None
                     and pin_kind(rel.to_file) not in ("file", "fileless")):
                 rel.visible = visible
 

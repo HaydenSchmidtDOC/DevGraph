@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from mcp.server.mcpserver.utilities.func_metadata import func_metadata
+from mcp.server.mcpserver.tools.base import Tool
 
 from devgraph.config.settings import Settings
 from devgraph.mcp import server as mcp_server
@@ -98,7 +98,7 @@ def structured(name):
 def registered_fn(server, name):
     """The function the SDK registered for `name`. The only place that touches SDK internals.
 
-    Written against mcp 2.3.0's MCPServer, which keeps tools in `_tool_manager._tools`.
+    Written against mcp 2.3.0's MCPServer (still so in 2.4), which keeps tools in `_tool_manager._tools`.
     """
     manager = getattr(server, "_tool_manager", None)
     tools = getattr(manager, "_tools", None)
@@ -216,10 +216,17 @@ def test_an_explicit_unregistered_repo_id_errors_and_runs_nothing(name, repo_id,
 
 # ── the default ────────────────────────────────────────────────────────────
 
-OPTIONAL_REPO_ID = {"anyOf": [{"type": "string"}, {"type": "null"}], "default": None, "title": "Repo Id"}
+OPTIONAL_REPO_ID = {"anyOf": [{"type": "string"}, {"type": "null"}], "default": None}
 ENV_NOTICE = "repo_id not given; used this session's repository 'demo' (from DEVGRAPH_MCP_REPO)"
 CWD_NOTICE = "repo_id not given; used this session's repository 'demo' (from the server's working directory)"
 RESTART_HINT = "pass repo_id explicitly, or restart the MCP server after registering a repository"
+
+
+def listed_schema_of(fn):
+    """The input schema MCPServer would list for `fn` as written, before the repo_id
+    rewrite: built by the SDK itself, so it follows the SDK's schema style (mcp 2.4
+    leaves out the titles pydantic derives from field and model names)."""
+    return Tool.from_function(inspect.unwrap(fn)).parameters
 
 
 def listed_schemas(server):
@@ -250,7 +257,7 @@ def error_text(result):
 @pytest.mark.parametrize("name", NAMES)
 def test_only_repo_id_became_optional(name, tmp_path, make_server):
     server = make_server(demo(tmp_path), "env")
-    original = func_metadata(inspect.unwrap(registered_fn(server, name))).arg_model.model_json_schema()
+    original = listed_schema_of(registered_fn(server, name))
     expected = {**original, "properties": {**original["properties"], "repo_id": OPTIONAL_REPO_ID}}
     required = [r for r in original["required"] if r != "repo_id"]
     expected.pop("required")
@@ -334,7 +341,7 @@ def test_cwd_source_notice(tmp_path, calls, make_server):
 
 def test_run_cypher_is_unchanged(tmp_path, make_server):
     server = make_server(demo(tmp_path), "env")
-    original = func_metadata(inspect.unwrap(registered_fn(server, "run_cypher"))).arg_model.model_json_schema()
+    original = listed_schema_of(registered_fn(server, "run_cypher"))
     listed = listed_schemas(server)["run_cypher"]
     assert listed == original
     assert listed["required"] == ["query"]
